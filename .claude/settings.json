@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./.venv/**)",
+      "Read(**/*.mat)",
+      "Read(**/*.nii.gz)",
+      "Read(**/*.nii)"
+    ],
+    "ask": [
+      "Bash(quarto render:*)"
+    ]
+  }
+}

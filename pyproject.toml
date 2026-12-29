@@ -1,0 +1,36 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pqnio"
+version = "0.1.0"
+description = "Lightweight interactive NIfTI viewer for Quarto notebooks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Leonardo Cerliani" }]
+keywords = ["nifti", "neuroimaging", "viewer", "quarto", "notebook"]
+dependencies = [
+    "numpy>=1.22",
+    "nibabel>=4.0",
+    "ipython>=8.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.urls]
+Repository = "https://github.com/leonardocerliani/pequeniio"
+
+# The package is the single file pqnio.py: data, images and notebooks are left out
+[tool.hatch.build.targets.wheel]
+only-include = ["pqnio.py"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["pqnio.py", "tests", "README.md", "LICENSE"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
