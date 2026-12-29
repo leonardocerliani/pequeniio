@@ -22,17 +22,18 @@ pqnio("data/MNI152_T1_2mm_brain.nii.gz")
 - `pqnio.py`: the tool
 - `tests/test_pqnio.py`: pytest suite on small synthetic volumes (Python side only, not the JavaScript)
 - `pyproject.toml`: package metadata, dependencies and pytest settings; only `pqnio.py` goes into the package
+- `versions/`: last working versions of `pqnio.py`, kept by the user (`pqnio_0.1.py`, `pqnio_0.2.py`, `pqnio_0.3.py`, `pqnio_0.4.1.py`, ...). Don't modify them.
 - `LICENSE`: MIT, for the code only (not `data/`)
 - `README.md`: user documentation
 - `runme.qmd`: runnable version of the README examples; `runme.html` is its rendered output (about 9 MB)
 - `data/`: example volumes (MNI and Harvard-Oxford from FSL, Allen mouse atlas) with their label files
-- `assets/`: images used by the README
+- `assets/`: images used by the README, all made by `assets/make_gifs.py` (needs playwright, Chrome and ffmpeg; the command is at the top of the file). Regenerate them when the interface changes.
 - `requirements.txt`: pinned environment (Python 3.10)
 
 ## How it works
 `pqnio()` returns an `IPython.display.HTML` object. Steps, in order:
 
-1. **Load** the base image, and optionally an overlay and an atlas. Each is reoriented with `nib.as_closest_canonical`; for 4D files only the first volume is used.
+1. **Load** the base image, and optionally an overlay and an atlas (`_load_volume`). Each can be a path or a nibabel image. It is reoriented with `nib.as_closest_canonical`; for 4D files only the first volume is used; NaN and infinite values become 0.
 2. **Check** that overlay and atlas have the same shape and voxel size as the base image. The affine is not compared. A mismatch or a missing file returns a red error card (HTML) instead of raising.
 3. **Read the atlas labels**, first match wins: `labels_path`, then `attr["labels"]` in the JSON sidecar of the atlas, then `<atlas name>.labels`. All use the format `{"id": {"name": ..., "acronym": ...}}`; the acronym is optional.
 4. **Downsample** by taking every n-th voxel, so that no dimension exceeds `max_dim`. There is no interpolation, so atlas labels stay valid.
@@ -44,30 +45,35 @@ In the JavaScript, `drawSlice()` redraws everything after each interaction and `
 ## Done so far
 The initial version has:
 - coronal, axial and sagittal views; click or drag to move the crosshair, wheel to change slice
-- overlay with opacity, min/max thresholds and six colormaps
+- min/max control for image and overlay (`_range_row`, `setupRange`): one slider with two handles, and values that can be typed
+- overlay with opacity and six colormaps
 - atlas borders, and region name in the sidebar
+- region search: click on the region name in the sidebar, pick a region, the crosshair moves there
 - `Show` menu to toggle crosshair and atlas borders
 - `Save PNG` of the current view
 
 Design choices to keep in mind:
 - **Atlas borders are vector lines**, not blended into the pixels, so they stay thin at any zoom. `buildBorderChains` traces the edges between labels, `smoothPoints` smooths them, `addChainPath` draws them as quadratic curves. They are computed in the browser, once per slice (only the last slice is cached), so they add no data to the HTML.
 - If smoothing fails or a slice has too many edges, `drawAtlasBorders` draws plain voxel edges. The viewer must never break because of the borders.
+- **Region search** (`openRegionSearch`, `filterRegions`, `goToRegion`) opens over the sidebar, only if the atlas has labels. It does not jump to the center of a region, which is often outside of it, but to the middle of its longest row in the slice of the current view where the region is largest. It lists only the regions left after downsampling.
+- **All viewers on a page have the same size**: `width` and `height` are set on shared CSS classes, so the last viewer decides for all. This is intended.
+- **Masks**: when the overlay min and max are equal, as for a 0/1 mask, the non-zero voxels from that value up get the full overlay color.
 - **Save PNG** runs in the browser, so the file lands on the user's computer even with a remote kernel. It tries the save dialog first, then a normal download.
 
 ## Known limitations
 - The voxel indices in the sidebar refer to the reoriented, downsampled volume, not to the file on disk.
-- `colormap=` sets the overlay color, but the `Color` menu always highlights Red at the start.
+- Changes made in place to `img.get_fdata()` of an image loaded from a file are not displayed.
 - File names and label names go into the HTML without escaping.
-- Non-integer data has only 256 levels, so the displayed intensities are approximate.
-- `Save PNG` has not been tested in notebook webviews, and the viewer has not been tested in Jupyter.
+- Non-integer data has only 256 levels, so the displayed intensities are approximate, and a narrow min/max range shows few gray levels.
+- `Save PNG` has not been tested in notebook webviews.
 - The JavaScript side has no automated tests.
 
 ## Future plans
 Proposed, not decided. Ask before starting any of them.
 - Publish on PyPI, so that `pip install pqnio` works. The package already builds with `uv build`. The README image links must become absolute first. Until then, users clone the repo and copy `pqnio.py`.
 - Show voxel indices (and possibly mm coordinates) of the original file.
-- Fix the `Color` menu highlight and escape names in the HTML.
-- Test in Jupyter and in the Positron viewer.
+- Escape names in the HTML.
+- Test in the Positron viewer.
 
 ## Coding style
 - Keep everything in `pqnio.py`, with no imports from other local files.

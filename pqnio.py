@@ -1,3 +1,10 @@
+# version history
+# 0.4.1 Color menu highlights the starting colormap
+# 0.4.0 min/max controls for image and overlay, masks visible at load
+# 0.3 search atlas regions by name
+# 0.2 load both nii.gz files and images from workspace
+# 0.1 initial release
+
 import base64
 import json
 from pathlib import Path
@@ -79,10 +86,55 @@ def _labels_from_sidecar(nii_path):
         return {}
 
 
+def _load_volume(source, role):
+    """Loads a volume from a NIfTI path or a nibabel image. `role` is "Image", "Overlay" or "Atlas".
+
+    Returns `(data, zooms, name, path)`: `data` is 3D and in canonical orientation, `path` is `None` for
+    images that do not come from a file. NaN and infinite values are replaced with 0.
+    """
+    if isinstance(source, (str, Path)):
+        path = Path(source).resolve()
+        if not path.exists():
+            raise FileNotFoundError(f"{role} file not found: {path.name}")
+        img = nib.load(path)
+    elif isinstance(source, nib.spatialimages.SpatialImage):
+        img = source
+        path = Path(img.get_filename()).resolve() if img.get_filename() else None
+    else:
+        raise ValueError(
+            f"{role} must be a path or a nibabel image, not {type(source).__name__}. "
+            f"For a numpy array, use nib.Nifti1Image(array, affine)."
+        )
+
+    img = nib.as_closest_canonical(img)
+    # "unchanged": do not leave a copy of the data in the memory of the user's image
+    data = np.asarray(img.get_fdata(caching="unchanged", dtype=np.float32))
+    if data.ndim > 3:
+        data = data[..., 0]
+    if not np.isfinite(data).all():
+        data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
+
+    zooms = np.round(img.header.get_zooms()[:3], 4)
+    return data, zooms, path.name if path else role.lower(), path
+
+
+def _range_row(row_id):
+    """HTML of a min/max control: a slider with two handles between two editable values (see `setupRange` in the JavaScript)."""
+    value = '<input type="text" class="nv-range-value nv-val-highlight" autocomplete="off" title="{}: click to type a value">'
+    handle = '<input type="range" class="nv-slider" step="any" aria-label="{}">'
+    return f"""<div class="nv-slider-row" id="{row_id}" style="gap:3px;" data-lm-suppress-shortcuts="true">
+                        <span>min</span>
+                        {value.format("Min")}
+                        <div class="nv-range">{handle.format("Min")}{handle.format("Max")}</div>
+                        {value.format("Max")}
+                        <span>max</span>
+                    </div>"""
+
+
 def pqnio(
-    image_path,
-    overlay_path=None,
-    atlas_path=None,
+    image,
+    overlay=None,
+    atlas=None,
     labels_path=None,
     width=400,
     height=400,
@@ -93,16 +145,25 @@ def pqnio(
 
         **Parameters**
 
-        * **image_path** (`str | Path`): Path to the base NIfTI image volume (e.g., `.nii.gz`).
-        * **overlay_path** (`str | Path | None`, default `None`): Path to a secondary NIfTI volume overlaid on `image_path`.
-        * **atlas_path** (`str | Path | None`, default `None`): Path to an atlas segmentation/label NIfTI volume.
-        * **labels_path** (`str | Path | None`, default `None`): Path to a region labels file paired with `atlas_path` (e.g., `allen_regions.labels`).
-          Without it, the labels are read from `attr["labels"]` in the json sidecar of `atlas_path`, then from `<atlas name>.labels` next to it.
+        `image`, `overlay` and `atlas` can each be a path or an image loaded or created with nibabel.
+
+        * **image** (`str | Path | nibabel image`): Base NIfTI volume (e.g., `.nii.gz`).
+        * **overlay** (`str | Path | nibabel image | None`, default `None`): Secondary volume overlaid on `image`.
+        * **atlas** (`str | Path | nibabel image | None`, default `None`): Atlas segmentation/label volume.
+        * **labels_path** (`str | Path | None`, default `None`): Path to a region labels file paired with `atlas` (e.g., `allen_regions.labels`).
+          Without it, the labels are read from `attr["labels"]` in the json sidecar of the atlas file, then from `<atlas name>.labels` next to it.
+          An atlas created in the workspace has no file, so its labels can only come from `labels_path`.
           A `labels_path` that does not exist prints a warning and is ignored.
         * **width** (`int`, default `400`): Viewer width in pixels.
         * **height** (`int`, default `400`): Viewer height in pixels.
         * **colormap** (`str`, default `"red"`): Colormap name used for the overlay volume.
         * **max_dim** (`int`, default `128`): Maximum slice or volume dimension used for display downsampling.
+
+        Changes made in place to `img.get_fdata()` of an image loaded from a file are not displayed (nor saved by nibabel):
+        create a new image with `nib.Nifti1Image(data, img.affine)`.
+
+        The sidebar has a min/max control for the image and one for the overlay: drag the two handles, or click on a value and type it.
+        With atlas labels, click on the region name in the sidebar to search a region and move the crosshair to it.
 
         The toolbar has a `Show` menu (toggle crosshair and atlas borders) and a `Save PNG` button
         that saves the image as currently displayed, on the computer running the browser (also with a remote kernel).
@@ -113,83 +174,50 @@ def pqnio(
         from pqnio import pqnio
 
         pqnio(
-            image_path="data/allen_histology.nii.gz",
-            overlay_path="data/allen_vascular.nii.gz",
-            atlas_path="data/allen_regions.nii.gz",
+            image="data/allen_histology.nii.gz",
+            overlay="data/allen_vascular.nii.gz",
+            atlas="data/allen_regions.nii.gz",
             max_dim=256,
         )
         ```
         """
-    img_path = Path(image_path).resolve()
-
     # 1. Load Base Image & Validate Dimensions
     try:
-        if not img_path.exists():
-            raise FileNotFoundError(f"Image file not found: {img_path.name}")
-
-        img = nib.load(img_path)
-        img = nib.as_closest_canonical(img)
-        data = np.asarray(img.get_fdata(dtype=np.float32))
-        if data.ndim > 3:
-            data = data[..., 0]
-
+        data, base_zooms, bg_filename, _ = _load_volume(image, "Image")
         base_shape = data.shape[:3]
-        base_zooms = np.round(img.header.get_zooms()[:3], 4)
 
         # 2. Validate and Load Overlay
-        has_overlay = overlay_path is not None
+        has_overlay = overlay is not None
         ov_data = None
         overlay_filename = ""
 
         if has_overlay:
-            ov_path = Path(overlay_path).resolve()
-            if not ov_path.exists():
-                raise FileNotFoundError(f"Overlay file not found: {ov_path.name}")
-            overlay_filename = ov_path.name
-
-            ov_img = nib.load(ov_path)
-            ov_img = nib.as_closest_canonical(ov_img)
-            ov_data = np.asarray(ov_img.get_fdata(dtype=np.float32))
-            if ov_data.ndim > 3:
-                ov_data = ov_data[..., 0]
-
+            ov_data, ov_zooms, overlay_filename, _ = _load_volume(overlay, "Overlay")
             ov_shape = ov_data.shape[:3]
-            ov_zooms = np.round(ov_img.header.get_zooms()[:3], 4)
 
             if base_shape != ov_shape or not np.array_equal(base_zooms, ov_zooms):
                 raise ValueError(
                     f"<b>Overlay Dimension Mismatch</b><br><br>"
-                    f"<b>Base Image ({img_path.name}):</b><br>"
+                    f"<b>Base Image ({bg_filename}):</b><br>"
                     f"• Shape: {base_shape}<br>• Voxel Sizes: {base_zooms.tolist()} mm<br><br>"
                     f"<b>Overlay ({overlay_filename}):</b><br>"
                     f"• Shape: {ov_shape}<br>• Voxel Sizes: {ov_zooms.tolist()} mm"
                 )
 
         # 3. Validate and Load Atlas
-        has_atlas = atlas_path is not None
+        has_atlas = atlas is not None
         atl_data = None
         atlas_filename = ""
         atlas_labels = {}
 
         if has_atlas:
-            atl_path = Path(atlas_path).resolve()
-            if not atl_path.exists():
-                raise FileNotFoundError(f"Atlas file not found: {atl_path.name}")
-            atlas_filename = atl_path.name
-
-            atl_img = nib.load(atl_path)
-            atl_img = nib.as_closest_canonical(atl_img)
-            atl_data = np.asarray(atl_img.get_fdata(dtype=np.float32))
-            if atl_data.ndim > 3:
-                atl_data = atl_data[..., 0]
-
+            atl_data, atl_zooms, atlas_filename, atl_path = _load_volume(atlas, "Atlas")
             atl_shape = atl_data.shape[:3]
-            atl_zooms = np.round(atl_img.header.get_zooms()[:3], 4)
 
             if base_shape != atl_shape or not np.array_equal(base_zooms, atl_zooms):
                 raise ValueError(
                     f"<b>Atlas Dimension Mismatch</b><br><br>"
-                    f"<b>Base Image ({img_path.name}):</b><br>"
+                    f"<b>Base Image ({bg_filename}):</b><br>"
                     f"• Shape: {base_shape}<br>• Voxel Sizes: {base_zooms.tolist()} mm<br><br>"
                     f"<b>Atlas ({atlas_filename}):</b><br>"
                     f"• Shape: {atl_shape}<br>• Voxel Sizes: {atl_zooms.tolist()} mm"
@@ -202,10 +230,10 @@ def pqnio(
                 else:
                     print(f"Warning: labels_path not found, it is ignored: {labels_path}")
 
-            if not atlas_labels:
+            if not atlas_labels and atl_path is not None:
                 atlas_labels = _labels_from_sidecar(atl_path)
 
-            if not atlas_labels:
+            if not atlas_labels and atl_path is not None:
                 if atl_path.name.endswith(".nii.gz"):
                     base_name = atl_path.name[:-7]
                 elif atl_path.name.endswith(".nii"):
@@ -276,15 +304,32 @@ def pqnio(
     dropdown_view_id, dropdown_color_id = f"dd_v_{uid}", f"dd_c_{uid}"
     btn_show_id, dropdown_show_id = f"btn_s_{uid}", f"dd_s_{uid}"
     btn_save_id = f"btn_save_{uid}"
+    region_panel_id, region_input_id = f"rg_p_{uid}", f"rg_i_{uid}"
+    region_close_id, region_list_id = f"rg_c_{uid}", f"rg_l_{uid}"
     op_slider_id, op_val_id = f"sl_op_{uid}", f"op_val_{uid}"
-    min_slider_id, min_val_id = f"sl_min_{uid}", f"min_val_{uid}"
-    max_slider_id, max_val_id = f"sl_max_{uid}", f"max_val_{uid}"
+    img_range_id, ov_range_id = f"rng_im_{uid}", f"rng_ov_{uid}"
 
     shape_js = json.dumps(shape)
     zooms_js = json.dumps(effective_zooms)
     labels_js = json.dumps(atlas_labels)
-    bg_filename = img_path.name
-    bg_stem_js = json.dumps(bg_filename[:-7] if bg_filename.endswith(".nii.gz") else img_path.stem)
+    bg_stem_js = json.dumps(bg_filename[:-7] if bg_filename.endswith(".nii.gz") else Path(bg_filename).stem)
+
+    # Items of the Color menu: the starting colormap is highlighted (red if the name is unknown, as in the viewer)
+    cmaps = ["red", "green", "blue", "hot", "cool", "rainbow"]
+    start_cmap = colormap.lower() if colormap.lower() in cmaps else "red"
+    color_items_html = "\n                    ".join(
+        f'<div class="nv-menu-item{" active" if c == start_cmap else ""}" data-cmap="{c}">{c.capitalize()}</div>' for c in cmaps
+    )
+
+    # Panel to search a region by name: it covers the sidebar when open. Only with atlas labels.
+    region_panel_html = f"""
+                <div class="nv-region-panel" id="{region_panel_id}" data-lm-suppress-shortcuts="true">
+                    <div style="display:flex; align-items:center; gap:4px;">
+                        <input type="text" class="nv-region-input nv-val-highlight" id="{region_input_id}" placeholder="Search region" autocomplete="off" spellcheck="false">
+                        <button type="button" class="nv-btn" id="{region_close_id}" title="Close" style="padding:4px 6px;">✕</button>
+                    </div>
+                    <div class="nv-region-list" id="{region_list_id}"></div>
+                </div>""" if atlas_labels else ""
 
     return HTML(f"""
     <style>
@@ -369,6 +414,7 @@ def pqnio(
             position: relative;
         }}
         .nv-sidebar {{
+            position: relative;
             width: 200px;
             background: #161920;
             border-left: 1px solid rgba(255, 255, 255, 0.06);
@@ -415,11 +461,88 @@ def pqnio(
             background: #58a6ff;
             cursor: pointer;
         }}
+        .nv-range {{
+            position: relative;
+            flex: 1;
+            height: 10px;
+        }}
+        .nv-range::before {{
+            content: "";
+            position: absolute;
+            inset: 3px 0;
+            border-radius: 2px;
+            background: #30363d;
+        }}
+        /* Two sliders on top of each other: only their handles react to the mouse */
+        .nv-range .nv-slider {{
+            appearance: none;
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 10px;
+            margin: 0;
+            background: none;
+            pointer-events: none;
+        }}
+        .nv-range .nv-slider::-webkit-slider-thumb {{ pointer-events: auto; }}
+        .nv-range .nv-slider::-moz-range-track {{ background: none; }}
+        .nv-range .nv-slider::-moz-range-thumb {{
+            pointer-events: auto;
+            width: 10px;
+            height: 10px;
+            border: none;
+            border-radius: 50%;
+            background: #58a6ff;
+            cursor: pointer;
+        }}
+        .nv-range-value {{
+            box-sizing: border-box;   /* width set in setupRange */
+            background: transparent;
+            border: 1px solid transparent;
+            border-radius: 4px;
+            padding: 1px 2px;
+            font-size: 11px;
+            outline: none;
+        }}
+        .nv-range ~ .nv-range-value {{ text-align: right; }}
+        .nv-range-value:hover {{ border-color: #30363d; }}
+        .nv-range-value:focus {{ border-color: #58a6ff; background: #0f1115; }}
         .nv-val-highlight {{
             color: #58a6ff;
             font-weight: 600;
             font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
         }}
+        .nv-region-label {{ cursor: pointer; }}
+        .nv-region-label:hover {{ text-decoration: underline; }}
+        .nv-region-panel {{
+            display: none;
+            position: absolute;
+            inset: 0;
+            background: #161920;
+            padding: 8px;
+            box-sizing: border-box;
+            flex-direction: column;
+            gap: 6px;
+        }}
+        .nv-region-input {{
+            flex: 1;
+            min-width: 0;
+            box-sizing: border-box;
+            background: #0f1115;
+            border: 1px solid #30363d;
+            border-radius: 6px;
+            padding: 5px 8px;
+            font-size: 10px;
+            outline: none;
+        }}
+        .nv-region-input:focus {{ border-color: #58a6ff; }}
+        .nv-region-list {{
+            flex: 1;
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior: contain;
+        }}
+        .nv-region-list .nv-menu-item {{ font-size: 10px; }}
         .nv-file-info {{
             font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
             font-size: 10px;
@@ -448,12 +571,7 @@ def pqnio(
             <div style="position:relative; {'display:none;' if not has_overlay else ''}">
                 <button type="button" class="nv-btn" id="{btn_color_id}">Color ▾</button>
                 <div class="nv-dropdown" id="{dropdown_color_id}">
-                    <div class="nv-menu-item active" data-cmap="red">Red</div>
-                    <div class="nv-menu-item" data-cmap="green">Green</div>
-                    <div class="nv-menu-item" data-cmap="blue">Blue</div>
-                    <div class="nv-menu-item" data-cmap="hot">Hot</div>
-                    <div class="nv-menu-item" data-cmap="cool">Cool</div>
-                    <div class="nv-menu-item" data-cmap="rainbow">Rainbow</div>
+                    {color_items_html}
                 </div>
             </div>
 
@@ -474,23 +592,19 @@ def pqnio(
             </div>
 
             <div class="nv-sidebar">
+                <div class="nv-sidebar-section">
+                    <div class="nv-section-title">Image</div>
+                    {_range_row(img_range_id)}
+                </div>
+
                 <div class="nv-sidebar-section" style="{'display:none;' if not has_overlay else ''}">
-                    <div class="nv-section-title">Overlay Controls</div>
+                    <div class="nv-section-title">Overlay</div>
                     <div class="nv-slider-row">
                         <span>Opacity</span>
                         <input type="range" class="nv-slider" id="{op_slider_id}" min="0" max="1" step="0.05" value="0.5">
                         <span id="{op_val_id}" class="nv-val-highlight" style="width:28px;">0.50</span>
                     </div>
-                    <div class="nv-slider-row">
-                        <span>Min</span>
-                        <input type="range" class="nv-slider" id="{min_slider_id}" min="{ov_min}" max="{ov_max}" step="{(ov_max - ov_min) / 100 or 0.01}" value="{p5}">
-                        <span id="{min_val_id}" class="nv-val-highlight" style="width:28px;">{p5:.1f}</span>
-                    </div>
-                    <div class="nv-slider-row">
-                        <span>Max</span>
-                        <input type="range" class="nv-slider" id="{max_slider_id}" min="{ov_min}" max="{ov_max}" step="{(ov_max - ov_min) / 100 or 0.01}" value="{p95}">
-                        <span id="{max_val_id}" class="nv-val-highlight" style="width:28px;">{p95:.1f}</span>
-                    </div>
+                    {_range_row(ov_range_id)}
                 </div>
 
                 <div class="nv-sidebar-section">
@@ -518,6 +632,7 @@ def pqnio(
                         </div>
                     </div>
                 </div>
+{region_panel_html}
             </div>
         </div>
     </div>
@@ -566,10 +681,10 @@ def pqnio(
             return rawVal;
         }}
 
-        function getDisplayIntensity(rawVal, minVal, maxVal, dtype) {{
-            const val = getActualValue(rawVal, minVal, maxVal, dtype);
-            if (maxVal === minVal) return 0;
-            return Math.min(255, Math.max(0, Math.floor(((val - minVal) / (maxVal - minVal)) * 255)));
+        function getDisplayIntensity(rawVal) {{
+            const val = getActualValue(rawVal, baseMin, baseMax, baseDtype);
+            if (imgRange.max === imgRange.min) return val > imgRange.max ? 255 : 0;
+            return Math.min(255, Math.max(0, Math.floor(((val - imgRange.min) / (imgRange.max - imgRange.min)) * 255)));
         }}
 
         const baseVol = await decompressZlib("{base_b64}", baseDtype);
@@ -581,15 +696,16 @@ def pqnio(
 
         let viewMode = "coronal";
         let showCrosshair = true, showAtlas = true;
-        let activeCmap = "{colormap.lower()}";
+        let activeCmap = "{start_cmap}";
         let overlayOpacity = 0.5;
-        let ovThreshMin = {p5};
-        let ovThreshMax = {p95};
+        const imgRange = {{ min: baseMin, max: baseMax }};   // displayed range, changed by the user
+        const ovRange = {{ min: {p5}, max: {p95} }};
         let currentVox = [Math.floor(nx / 2), Math.floor(ny / 2), Math.floor(nz / 2)];
 
         const canvas = document.getElementById("{canvas_id}");
         const ctx = canvas.getContext("2d");
         const infoEl = document.getElementById("{info_id}");
+        const regionPanel = document.getElementById("{region_panel_id}");   // null without atlas labels
 
         let offsetX = 0, offsetY = 0, renderW = canvas.width, renderH = canvas.height;
         let isDragging = false;
@@ -833,15 +949,17 @@ def pqnio(
                     else {{ i = currentVox[0]; j = col; k = row; }}
 
                     const vIdx = getVoxelIdx(i, j, k);
-                    const baseByte = getDisplayIntensity(baseVol[vIdx], baseMin, baseMax, baseDtype);
+                    const baseByte = getDisplayIntensity(baseVol[vIdx]);
 
                     let r = baseByte, g = baseByte, b = baseByte;
 
                     if (hasOverlay && overlayVol) {{
                         const ovVal = getActualValue(overlayVol[vIdx], ovAbsMin, ovAbsMax, ovDtype);
 
-                        if (ovVal >= ovThreshMin && ovThreshMax > ovThreshMin) {{
-                            const normOv = (ovVal - ovThreshMin) / (ovThreshMax - ovThreshMin);
+                        // min equal to max (e.g. a 0/1 mask): full color for the non-zero voxels from that value up
+                        const flat = ovRange.max === ovRange.min;
+                        if (ovVal >= ovRange.min && !(flat && ovVal === 0)) {{
+                            const normOv = flat ? 1 : (ovVal - ovRange.min) / (ovRange.max - ovRange.min);
                             const [or, og, ob] = getColormapRGB(normOv, activeCmap);
                             const a = overlayOpacity;
                             r = Math.floor(r * (1 - a) + or * a);
@@ -897,6 +1015,15 @@ def pqnio(
             updateInfo();
         }}
 
+        function atlasIdAt(idx) {{
+            return Math.round(getActualValue(atlasVol[idx], atlasMin, atlasMax, atlasDtype));
+        }}
+
+        function regionText(id) {{
+            const l = labelsMap[id];
+            return l.acronym ? `${{l.name}} (${{l.acronym}})` : l.name;
+        }}
+
         function updateInfo() {{
             const [i, j, k] = currentVox;
             const idx = getVoxelIdx(i, j, k);
@@ -912,20 +1039,22 @@ def pqnio(
 
             let atlasHtml = "";
             if (hasAtlas && atlasVol) {{
-                const rawAtVal = atlasVol[idx];
-                const atVal = Math.round(getActualValue(rawAtVal, atlasMin, atlasMax, atlasDtype));
+                const atVal = atlasIdAt(idx);
 
                 let labelText = `Region ${{atVal}}`;
                 if (labelsMap[atVal]) {{
-                    const lObj = labelsMap[atVal];
-                    labelText = lObj.acronym ? `${{lObj.name}} (${{lObj.acronym}})` : lObj.name;
+                    labelText = regionText(atVal);
                 }} else if (atVal === 0) {{
                     labelText = "Background";
                 }}
 
+                const labelSpan = regionPanel
+                    ? `<span class="nv-val-highlight nv-region-label" title="Search a region">${{labelText}}&nbsp;▾</span>`
+                    : `<span class="nv-val-highlight">${{labelText}}</span>`;
+
                 atlasHtml = `
                     <div style="margin-top:12px;">Atlas ID: <span class="nv-val-highlight">${{atVal}}</span></div>
-                    <div style="font-size:10px; word-break:break-word;">Label: <span class="nv-val-highlight">${{labelText}}</span></div>
+                    <div style="font-size:10px; word-break:break-word;">Label: ${{labelSpan}}</div>
                 `;
             }}
 
@@ -1067,6 +1196,72 @@ def pqnio(
             }});
         }});
 
+        // Min/max control (_range_row in the Python code). `range` holds the displayed min and max; lo and hi
+        // are the limits of the data, and of the handles. Typed values are kept exactly and can go beyond them.
+        function setupRange(rowId, lo, hi, range) {{
+            const row = document.getElementById(rowId);
+            const [minHandle, maxHandle] = row.querySelectorAll(".nv-slider");
+            const [minText, maxText] = row.querySelectorAll(".nv-range-value");
+            const decimals = Math.min(20, Math.max(0, 2 - Math.floor(Math.log10((hi - lo) || 1))));
+            const round = v => Number(v.toFixed(decimals));
+
+            // Fields as wide as the numbers need, to leave room for the slider. Not updated while dragging.
+            const fitWidth = () => {{
+                const texts = [lo.toFixed(decimals), hi.toFixed(decimals), minText.value, maxText.value];
+                const chars = Math.min(8, Math.max(4, ...texts.map(t => t.length)));
+                minText.style.width = maxText.style.width = `calc(${{chars}}ch + 6px)`;
+                row.querySelectorAll("span").forEach(s => {{ s.hidden = chars > 6; }});   // long numbers: no room for min and max
+            }};
+
+            const show = () => {{
+                minHandle.value = range.min;
+                maxHandle.value = range.max;
+                // With both handles at the right end, only the min handle can still move: keep it on top
+                minHandle.style.zIndex = range.min > (lo + hi) / 2 ? 1 : 0;
+            }};
+
+            for (const [end, handle, text] of [["min", minHandle, minText], ["max", maxHandle, maxText]]) {{
+                const other = end === "min" ? "max" : "min";
+                const otherText = end === "min" ? maxText : minText;
+                const pastOther = v => end === "min" ? v > range.max : v < range.min;
+                handle.min = lo;
+                handle.max = hi;
+                text.value = round(range[end]);
+
+                handle.addEventListener("input", () => {{
+                    const v = Number(handle.value);
+                    const value = v === lo || v === hi ? v : round(v);
+                    range[end] = pastOther(value) ? range[other] : value;   // stop at the other handle
+                    text.value = round(range[end]);
+                    show();
+                    drawSlice();
+                }});
+
+                let before = "";   // text to restore after Escape or an invalid value
+                text.addEventListener("focus", () => {{ before = text.value; text.select(); }});
+                text.addEventListener("keydown", (e) => {{
+                    e.stopPropagation();   // single letters are commands in Jupyter
+                    if (e.key === "Escape") text.value = before;
+                    if (e.key === "Escape" || e.key === "Enter") text.blur();
+                }});
+                text.addEventListener("change", () => {{
+                    if (text.value === before) return;
+                    const typed = text.value.trim().replace(",", ".");
+                    const value = Number(typed);
+                    if (typed === "" || !Number.isFinite(value)) {{ text.value = before; return; }}
+                    if (pastOther(value)) {{ range[other] = value; otherText.value = value; }}   // push the other one
+                    range[end] = value;
+                    text.value = value;
+                    fitWidth();
+                    show();
+                    drawSlice();
+                }});
+            }}
+            fitWidth();
+            show();
+        }}
+        setupRange("{img_range_id}", baseMin, baseMax, imgRange);
+
         if (hasOverlay) {{
             const btnColor = document.getElementById("{btn_color_id}");
             const ddColor = document.getElementById("{dropdown_color_id}");
@@ -1093,18 +1288,85 @@ def pqnio(
                 document.getElementById("{op_val_id}").innerText = overlayOpacity.toFixed(2);
                 drawSlice();
             }});
+            setupRange("{ov_range_id}", ovAbsMin, ovAbsMax, ovRange);
+        }}
 
-            document.getElementById("{min_slider_id}").addEventListener("input", (e) => {{
-                ovThreshMin = parseFloat(e.target.value);
-                document.getElementById("{min_val_id}").innerText = ovThreshMin.toFixed(1);
-                drawSlice();
-            }});
+        // ---- Region search: click on the label, pick a name, the crosshair moves there ----
+        if (regionPanel) {{
+            const input = document.getElementById("{region_input_id}");
+            const list = document.getElementById("{region_list_id}");
+            const closeSearch = () => {{ regionPanel.style.display = "none"; }};
+            let regionIds = null;   // regions present in the displayed volume, sorted by name
 
-            document.getElementById("{max_slider_id}").addEventListener("input", (e) => {{
-                ovThreshMax = parseFloat(e.target.value);
-                document.getElementById("{max_val_id}").innerText = ovThreshMax.toFixed(1);
+            function openRegionSearch() {{
+                if (!regionIds) {{
+                    const found = new Set();
+                    for (let idx = 0; idx < atlasVol.length; idx++) found.add(atlasIdAt(idx));
+                    regionIds = [...found].filter(id => id !== 0 && labelsMap[id]);
+                    regionIds.sort((a, b) => regionText(a).localeCompare(regionText(b)));
+                }}
+                input.value = "";
+                regionPanel.style.display = "flex";
+                filterRegions();
+                input.focus({{ preventScroll: true }});
+            }}
+
+            function filterRegions() {{
+                const query = input.value.trim().toLowerCase();
+                const rows = regionIds.filter(id => regionText(id).toLowerCase().includes(query)).map(id => {{
+                    const row = document.createElement("div");
+                    row.className = "nv-menu-item nv-val-highlight";   // same style as the label
+                    row.textContent = regionText(id);
+                    row.addEventListener("click", () => {{ closeSearch(); goToRegion(id); }});
+                    return row;
+                }});
+                list.replaceChildren(...(rows.length ? rows : ["No region found"]));
+                list.scrollTop = 0;
+            }}
+
+            // The center of a region can be outside of it (curved or bilateral regions). So, in the current
+            // view: take the slice with most voxels of the region, then the middle of its longest row.
+            // Rows are split at the midline, to land in one hemisphere and not between the two.
+            function goToRegion(id) {{
+                const dims = [nx, ny, nz];
+                const [across, horiz, vert] = {{ coronal: [1, 0, 2], axial: [2, 0, 1], sagittal: [0, 1, 2] }}[viewMode];
+                const counts = new Array(dims[across]).fill(0);
+                for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) for (let k = 0; k < nz; k++) {{
+                    if (atlasIdAt(getVoxelIdx(i, j, k)) === id) counts[[i, j, k][across]]++;
+                }}
+                const vox = [0, 0, 0];
+                vox[across] = counts.indexOf(Math.max(...counts));
+                const midline = horiz === 0 ? Math.floor(nx / 2) : -1;
+                let longest = 0;
+                for (let v = 0; v < dims[vert]; v++) {{
+                    vox[vert] = v;
+                    for (let h = 0, run = 0; h < dims[horiz]; h++) {{
+                        vox[horiz] = h;
+                        run = atlasIdAt(getVoxelIdx(...vox)) === id ? (h === midline ? 1 : run + 1) : 0;
+                        if (run > longest) {{
+                            longest = run;
+                            currentVox = [...vox];
+                            currentVox[horiz] = h - Math.floor(run / 2);
+                        }}
+                    }}
+                }}
                 drawSlice();
+            }}
+
+            infoEl.addEventListener("click", (e) => {{
+                if (e.target.closest(".nv-region-label")) openRegionSearch();
             }});
+            input.addEventListener("input", filterRegions);
+            input.addEventListener("keydown", (e) => {{
+                e.stopPropagation();   // single letters are commands in Jupyter
+                if (e.key === "Escape") closeSearch();
+                if (e.key === "Enter" && list.firstElementChild) list.firstElementChild.click();
+            }});
+            document.getElementById("{region_close_id}").addEventListener("click", closeSearch);
+            // Capture phase: also sees the clicks on the toolbar, which do not reach the document
+            document.addEventListener("click", (e) => {{
+                if (!regionPanel.contains(e.target)) closeSearch();
+            }}, true);
         }}
 
         document.addEventListener("click", () => {{

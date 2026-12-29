@@ -86,17 +86,17 @@ def test_constant_float_volume():
 def test_labels_priority(tmp_path, base, atlas):
     """labels_path wins over the JSON sidecar, which wins over the .labels file."""
     (tmp_path / "atlas.labels").write_text(json.dumps(label_dict("from_labels_file")))
-    html = pqnio(base, atlas_path=atlas).data
+    html = pqnio(base, atlas=atlas).data
     assert "from_labels_file" in html
 
     (tmp_path / "atlas.json").write_text(json.dumps({"attr": {"labels": label_dict("from_sidecar")}}))
-    html = pqnio(base, atlas_path=atlas).data
+    html = pqnio(base, atlas=atlas).data
     assert "from_sidecar" in html
     assert "from_labels_file" not in html
 
     explicit = tmp_path / "other.labels"
     explicit.write_text(json.dumps(label_dict("from_labels_path")))
-    html = pqnio(base, atlas_path=atlas, labels_path=explicit).data
+    html = pqnio(base, atlas=atlas, labels_path=explicit).data
     assert "from_labels_path" in html
     assert "from_sidecar" not in html
 
@@ -104,13 +104,13 @@ def test_labels_priority(tmp_path, base, atlas):
 @pytest.mark.parametrize("filename", ["atlas.labels", "atlas.json"])
 def test_malformed_labels_only_warn(tmp_path, base, atlas, capsys, filename):
     (tmp_path / filename).write_text("{not json")
-    html = pqnio(base, atlas_path=atlas).data
+    html = pqnio(base, atlas=atlas).data
     assert "Warning" in capsys.readouterr().out
     assert ERROR_TITLE not in html
 
 
 def test_missing_labels_path_only_warns(tmp_path, base, atlas, capsys):
-    html = pqnio(base, atlas_path=atlas, labels_path=tmp_path / "missing.labels").data
+    html = pqnio(base, atlas=atlas, labels_path=tmp_path / "missing.labels").data
     assert "Warning" in capsys.readouterr().out
     assert ERROR_TITLE not in html
 
@@ -126,7 +126,7 @@ def test_base_only(base):
 
 
 def test_base_overlay_and_atlas(base, atlas):
-    out = pqnio(str(base), overlay_path=str(atlas), atlas_path=str(atlas))
+    out = pqnio(str(base), overlay=str(atlas), atlas=str(atlas))
     assert isinstance(out, HTML)
     assert ERROR_TITLE not in out.data
     encoded = _encode_volume(nib.load(atlas).get_fdata(dtype=np.float32))[0]
@@ -145,10 +145,86 @@ def test_max_dim_takes_every_nth_voxel(tmp_path):
     assert _encode_volume(data[::2])[0] in html
 
 
-def test_element_ids_are_unique_across_viewers(base):
-    first, second = (set(re.findall(r'\bid="([^"]+)"', pqnio(base).data)) for _ in range(2))
+def test_min_max_control_for_image_and_overlay(base, atlas):
+    control = '<div class="nv-range"'
+    assert pqnio(base).data.count(control) == 2   # the overlay control exists, but it is hidden
+    assert pqnio(base, overlay=atlas).data.count(control) == 2
+
+
+@pytest.mark.parametrize("colormap, highlighted", [("red", "red"), ("Rainbow", "rainbow"), ("unknown", "red")])
+def test_color_menu_highlights_starting_colormap(base, atlas, colormap, highlighted):
+    html = pqnio(base, overlay=atlas, colormap=colormap).data
+    assert re.findall(r'nv-menu-item active" data-cmap="(\w+)"', html) == [highlighted]
+
+
+def test_region_search_only_with_labels(tmp_path, base, atlas):
+    panel = '<div class="nv-region-panel"'
+    assert panel not in pqnio(base).data
+    assert panel not in pqnio(base, atlas=atlas).data
+    (tmp_path / "atlas.labels").write_text(json.dumps(label_dict("my_region")))
+    assert panel in pqnio(base, atlas=atlas).data
+
+
+def test_element_ids_are_unique_across_viewers(tmp_path, base, atlas):
+    (tmp_path / "atlas.labels").write_text(json.dumps(label_dict("my_region")))
+    first, second = (
+        set(re.findall(r'\bid="([^"]+)"', pqnio(base, overlay=atlas, atlas=atlas).data)) for _ in range(2)
+    )
     assert first and second
     assert first.isdisjoint(second)
+
+
+# --- nibabel images ---
+
+
+def without_uid(html):
+    """Replaces the random id of the viewer, to compare the HTML of two calls."""
+    uid = re.search(r'id="cv_(\w+)"', html).group(1)
+    return html.replace(uid, "UID")
+
+
+def test_loaded_images_give_same_result_as_paths(tmp_path, base, atlas):
+    (tmp_path / "atlas.labels").write_text(json.dumps(label_dict("from_labels_file")))
+    from_paths = pqnio(base, overlay=atlas, atlas=atlas).data
+    from_images = pqnio(nib.load(base), overlay=nib.load(atlas), atlas=nib.load(atlas)).data
+    assert "from_labels_file" in from_images
+    assert without_uid(from_images) == without_uid(from_paths)
+
+
+def test_path_and_created_image_can_be_mixed(tmp_path, base):
+    data = np.arange(np.prod(SHAPE), dtype=np.int16).reshape(SHAPE)
+    created = nib.Nifti1Image(data, nib.load(base).affine)
+    labels = tmp_path / "my.labels"
+    labels.write_text(json.dumps(label_dict("my_region")))
+    html = pqnio(base, overlay=created, atlas=created, labels_path=labels).data
+    assert html.count(_encode_volume(data)[0]) == 2
+    assert 'title="overlay"' in html and 'title="atlas"' in html
+    assert "my_region" in html
+
+
+def test_created_image_is_reoriented():
+    data = np.arange(np.prod(SHAPE), dtype=np.int16).reshape(SHAPE)
+    html = pqnio(nib.Nifti1Image(data, np.diag([-2.0, 2.0, 2.0, 1.0]))).data
+    assert _encode_volume(data[::-1])[0] in html
+
+
+def test_user_image_is_not_modified(base):
+    img = nib.load(base)
+    pqnio(img)
+    assert not img.in_memory
+
+    data = np.full(SHAPE, np.nan, dtype=np.float32)
+    pqnio(nib.Nifti1Image(data, np.eye(4)))
+    assert np.isnan(data).all()
+
+
+def test_nan_and_inf_become_zero():
+    data = np.ones(SHAPE, dtype=np.float32) * 3
+    data[0, 0, 0], data[0, 0, 1], data[0, 0, 2] = np.nan, np.inf, -np.inf
+    html = pqnio(nib.Nifti1Image(data, np.eye(4))).data
+    expected = np.full(SHAPE, 3, dtype=np.uint8)
+    expected[0, 0, :3] = 0
+    assert _encode_volume(expected)[0] in html
 
 
 # --- Error card ---
@@ -156,16 +232,22 @@ def test_element_ids_are_unique_across_viewers(base):
 
 def test_missing_files(tmp_path, base):
     missing = tmp_path / "missing.nii.gz"
-    for out in (pqnio(missing), pqnio(base, overlay_path=missing), pqnio(base, atlas_path=missing)):
+    for out in (pqnio(missing), pqnio(base, overlay=missing), pqnio(base, atlas=missing)):
         assert isinstance(out, HTML)
         assert ERROR_TITLE in out.data
         assert "missing.nii.gz" in out.data
 
 
-@pytest.mark.parametrize("argument", ["overlay_path", "atlas_path"])
+@pytest.mark.parametrize("argument", ["overlay", "atlas"])
 @pytest.mark.parametrize("shape, zoom", [((6, 7, 9), 2.0), (SHAPE, 1.0)], ids=["shape", "voxel_size"])
 def test_mismatch(tmp_path, base, argument, shape, zoom):
     other = save_nii(tmp_path / "other.nii.gz", np.ones(shape, dtype=np.int16), zoom=zoom)
     html = pqnio(base, **{argument: other}).data
     assert ERROR_TITLE in html
     assert "Dimension Mismatch" in html
+
+
+def test_numpy_array_is_refused(base):
+    for out in (pqnio(np.ones(SHAPE)), pqnio(base, overlay=np.ones(SHAPE))):
+        assert ERROR_TITLE in out.data
+        assert "ndarray" in out.data
