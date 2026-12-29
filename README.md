@@ -5,7 +5,7 @@ LC 20260907
 
 `pqnio` is a lightweight Python module for quick, interactive 2D slice visualization of NIfTI volumes (`.nii` / `.nii.gz`) directly inside Quarto reports and Jupyter Notebooks and in the exported HTML version. It shows an image, an overlay and an atlas together, from files or from images already loaded with `nibabel`, and lets you adjust the displayed values and search the atlas regions by name. The name was inspired by the need to "quickly peek into a nifti image in a quarto (notebook)".
 
-![Moving through the slices and the three views](./assets/pqnio_overview.gif)
+![Overview: slices, views, min/max controls and region search](./assets/pqnio_overview.gif)
 
 ## Motivation
 
@@ -41,6 +41,8 @@ Install `nibabel`, `numpy` and `ipython` in the environment of your project:
 ```bash
 pip install nibabel numpy ipython
 ```
+
+Optionally also install `quarto` and `jupyter` to render the notebooks to html.
 
 Clone this repository and copy the file `pqnio.py` next to your notebook. It is the only file you need:
 
@@ -82,13 +84,11 @@ Pass a single NIfTI file path to quickly inspect a structural scan.
 data_folder = 'data'
 
 pqnio(
-    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
-    width=400,
-    height=400
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz'
 )
 ```
 
-![Single Volume Preview](./assets/single_volume.png)
+![Single volume](./assets/pqnio_single.gif)
 
 ---
 
@@ -101,13 +101,9 @@ data_folder = 'data'
 
 pqnio(
     image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
-    overlay=f'{data_folder}/HO_cortical_2mm.nii.gz',
-    width=400,
-    height=400
+    overlay=f'{data_folder}/HO_cortical_2mm.nii.gz'
 )
 ```
-
-![Overlay Preview](./assets/overlay_preview.png)
 
 #### Min/max controls
 
@@ -128,12 +124,9 @@ pqnio(
     image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
     overlay=f'{data_folder}/HO_cortical_2mm.nii.gz',
     atlas=f'{data_folder}/HO_cortical_2mm.nii.gz',
-    width=400,
-    height=400
+    colormap='rainbow'
 )
 ```
-
-![Full Visualization Preview](./assets/full_atlas_preview.png)
 
 #### Region search
 
@@ -160,7 +153,7 @@ pqnio(
 )
 ```
 
-![Allen Atlas Preview](./assets/allen_atlas_preview.png)
+![Allen mouse atlas](./assets/pqnio_allen.gif)
 
 ---
 
@@ -185,12 +178,10 @@ pqnio(
     image=brain,
     overlay=bright,
     atlas=regions,
-    width=400,
-    height=400
 )
 ```
 
-![Workspace Images Preview](./assets/workspace_preview.png)
+![Images from the workspace](./assets/pqnio_workspace.gif)
 
 Changes made in place to `img.get_fdata()` of an image loaded from a file are not displayed: create a new image with `nib.Nifti1Image`, as above. An atlas created in the workspace has no file next to which to look for the region names, so pass them with `labels_path`.
 
@@ -219,6 +210,18 @@ The tests use small synthetic volumes and cover the Python side, not the interac
 pip install pytest
 pytest
 ```
+
+## Conversion to html
+### Quarto notebook
+```bash
+quarto render runme.qmd --to html
+```
+
+### Jupyter notebook
+```bash
+jupyter nbconvert --to html runme_jupyter.ipynb
+```
+
 
 ## License
 

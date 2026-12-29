@@ -27,7 +27,7 @@ pqnio("data/MNI152_T1_2mm_brain.nii.gz")
 - `README.md`: user documentation
 - `runme.qmd`: runnable version of the README examples; `runme.html` is its rendered output (about 9 MB)
 - `data/`: example volumes (MNI and Harvard-Oxford from FSL, Allen mouse atlas) with their label files
-- `assets/`: images used by the README, all made by `assets/make_gifs.py` (needs playwright, Chrome and ffmpeg; the command is at the top of the file). Regenerate them when the interface changes.
+- `assets/`: animated GIFs of the README (no still images: the viewer is interactive), all made by `assets/make_gifs.py` (needs playwright, Chrome and ffmpeg; the command is at the top of the file). The examples are recorded from the code in the README. Regenerate them when the interface changes.
 - `requirements.txt`: pinned environment (Python 3.10)
 
 ## How it works

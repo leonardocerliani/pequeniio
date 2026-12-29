@@ -1,10 +1,12 @@
-"""Regenerates the images of the README: three animated GIFs and one screenshot per example.
+"""Regenerates the animated GIFs of the README: an overview and one per example.
+
+The examples are recorded from the code in the README itself, in the same order as in EXAMPLES below.
 
 Run it from the repository folder after changing the interface. It needs Google Chrome and ffmpeg:
 
     uv run --no-project --with playwright --with numpy --with nibabel --with ipython assets/make_gifs.py
 
-Add names to make only some of them: overview, minmax, search, stills.
+Add names to make only some of them: overview, single, minmax, search, allen, workspace.
 """
 
 import ast
@@ -110,18 +112,48 @@ class Recorder:
         self.click(self.page.get_by_text(item, exact=True), frames=5)
 
 
+def search_region(r, text):
+    """Opens the region search and types, with the pointer out of the way."""
+    r.click(r.page.locator(".nv-region-label"))
+    r.move(560, 330, frames=4)
+    r.type(text)
+    r.frame(3)
+
+
 def overview(r):
+    handles, values = r.page.locator(".nv-range .nv-slider"), r.page.locator(".nv-range-value")
     r.frame(4)
-    r.move(110, 200)
-    r.drag((165, 130), (250, 130), (300, 240), frames=6)
-    r.scroll(12, 1)
+    # crosshair and slices
+    r.move(110, 200, frames=6)
+    r.drag((165, 130), (290, 240), frames=6)
+    r.scroll(8, 1)
     r.menu("View", "Axial")
-    r.move(130, 190, frames=6)
-    r.scroll(10, -1)
-    r.menu("View", "Sagittal")
-    r.move(150, 170, frames=6)
-    r.drag((260, 170), (290, 240), frames=6)
-    r.frame(8)
+    # min/max of the image and of the overlay, then an exact value
+    r.drag_handle(handles.nth(0), 0.5)
+    r.frame(2)
+    r.drag_handle(handles.nth(2), 0.4)
+    r.frame(3)
+    r.click(values.nth(2), frames=6)
+    r.type("1")
+    r.page.keyboard.press("Enter")
+    r.frame(5)
+    # region search
+    search_region(r, "cing")
+    r.click(r.page.get_by_text("Cingulate Gyrus, anterior"))
+    r.move(500, 345, frames=6)
+    r.frame(18)
+
+
+def single(r):
+    handles = r.page.locator(".nv-range .nv-slider")
+    r.frame(4)
+    r.move(110, 200, frames=6)
+    r.drag((165, 130), (260, 220), frames=6)
+    r.scroll(14, 1)
+    r.drag_handle(handles.nth(0), 0.5)
+    r.drag_handle(handles.nth(1), 0.9)
+    r.move(500, 330, frames=6)
+    r.frame(12)
 
 
 def minmax(r):
@@ -143,36 +175,43 @@ def minmax(r):
 
 
 def search(r):
-    label = r.page.locator(".nv-region-label")
     r.frame(4)
-    r.click(label)
-    r.move(560, 300, frames=6)
-    r.type("cing")
-    r.frame(3)
+    search_region(r, "cing")
     r.click(r.page.get_by_text("Cingulate Gyrus, posterior"))
-    r.move(500, 330, frames=6)
+    r.move(500, 345, frames=6)
     r.frame(8)
-    r.click(label)
-    r.move(500, 330, frames=4)
-    r.type("pocg")
-    r.frame(3)
+    search_region(r, "pocg")
     r.page.keyboard.press("Enter")
     r.frame(18)
 
 
-GIFS = {
-    "overview": (overview, dict(overlay=REGIONS, atlas=REGIONS, colormap="rainbow")),
-    "minmax": (minmax, dict(overlay=REGIONS)),
-    "search": (search, dict(overlay=REGIONS, atlas=REGIONS, colormap="rainbow")),
-}
-STILLS = ["single_volume", "overlay_preview", "full_atlas_preview", "allen_atlas_preview", "workspace_preview"]
+def allen(r):
+    r.frame(4)
+    r.move(200, 240, frames=6)
+    r.scroll(16, 1)
+    search_region(r, "ca1")
+    r.page.keyboard.press("Enter")
+    r.frame(18)
 
 
-def open_viewer(browser, viewer, folder, extra=""):
-    """Opens a page that contains only the viewer."""
+def workspace(r):
+    handles = r.page.locator(".nv-range .nv-slider")
+    r.frame(4)
+    r.move(200, 240, frames=6)
+    r.scroll(14, 1)
+    r.drag_handle(handles.nth(2), 0.5, frames=12)
+    r.move(500, 345, frames=6)
+    r.frame(12)
+
+
+EXAMPLES = [single, minmax, search, allen, workspace]  # same order as in the README
+
+
+def open_viewer(browser, viewer, folder):
+    """Opens a page that contains only the viewer and the drawn pointer."""
     html = folder / "viewer.html"
     html.write_text(
-        f'<!DOCTYPE html><meta charset="utf-8"><body style="margin:0; background:#0f1115; overflow:hidden;">{viewer.data}{extra}',
+        f'<!DOCTYPE html><meta charset="utf-8"><body style="margin:0; background:#0f1115; overflow:hidden;">{viewer.data}{POINTER}',
         encoding="utf-8",
     )
     page = browser.new_page(viewport={"width": 600, "height": 441}, device_scale_factor=SCALE)
@@ -181,13 +220,12 @@ def open_viewer(browser, viewer, folder, extra=""):
     return page
 
 
-def make_gif(browser, name):
-    actions, options = GIFS[name]
+def make_gif(browser, actions, viewer):
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
-        recorder = Recorder(open_viewer(browser, pqnio(BRAIN, **options), folder, POINTER), folder)
+        recorder = Recorder(open_viewer(browser, viewer, folder), folder)
         actions(recorder)
-        out = ASSETS / f"pqnio_{name}.gif"
+        out = ASSETS / f"pqnio_{actions.__name__}.gif"
         palette = "split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", folder / "%04d.png", "-vf", palette, "-loop", "0", out],
@@ -208,17 +246,13 @@ def readme_viewers():
             yield eval(compile(ast.Expression(last.value), "README.md", "eval"), scope)
 
 
-def make_stills(browser):
-    for name, viewer in zip(STILLS, readme_viewers(), strict=True):
-        with tempfile.TemporaryDirectory() as tmp:
-            open_viewer(browser, viewer, Path(tmp)).screenshot(path=ASSETS / f"{name}.png")
-        print(f"{name}.png")
-
-
 if __name__ == "__main__":
-    names = sys.argv[1:] or [*GIFS, "stills"]
+    names = sys.argv[1:] or [f.__name__ for f in (overview, *EXAMPLES)]
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
-        for name in names:
-            make_stills(browser) if name == "stills" else make_gif(browser, name)
+        if "overview" in names:
+            make_gif(browser, overview, pqnio(BRAIN, overlay=REGIONS, atlas=REGIONS, colormap="rainbow"))
+        for actions, viewer in zip(EXAMPLES, readme_viewers(), strict=True):
+            if actions.__name__ in names:
+                make_gif(browser, actions, viewer)
         browser.close()
