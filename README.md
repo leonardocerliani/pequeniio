@@ -3,9 +3,9 @@
 
 LC 20260907
 
-`pqnio` is a lightweight Python module for quick, interactive 2D slice visualization of NIfTI volumes (`.nii` / `.nii.gz`) directly inside Quarto reports (and maybe Jupyter Notebooks, but I didn't test it). The name was inspired by the need to "quickly peek into a nifti image in a quarto (notebook)".
+`pqnio` is a lightweight Python module for quick, interactive 2D slice visualization of NIfTI volumes (`.nii` / `.nii.gz`) directly inside Quarto reports and Jupyter Notebooks and in the exported HTML version. It shows an image, an overlay and an atlas together, from files or from images already loaded with `nibabel`, and lets you adjust the displayed values and search the atlas regions by name. The name was inspired by the need to "quickly peek into a nifti image in a quarto (notebook)".
 
-![](./assets/pqnii.gif)
+![Moving through the slices and the three views](./assets/pqnio_overview.gif)
 
 ## Motivation
 
@@ -19,8 +19,12 @@ To see the final product, you can render the `runme.qmd` (once everything has be
 
 * **Zero Heavy Dependencies**: Renders interactive HTML5 Canvas viewers directly in the notebook output cell.
 * **Multi-Volume Support**: Display base structural images, functional/statistical overlays, and parcellation atlases simultaneously.
-* **Region Inspection**: Inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file.
+* **Files or Workspace Images**: Pass the path of a NIfTI file, or an image loaded or created with `nibabel` ([example](#5-use-images-in-the-workspace-loaded-with-nibabel)).
 * **Interactive Navigation**: Click and drag crosshairs, scroll through slices, and toggle between Coronal, Axial, and Sagittal views.
+* **Min/Max Control**: Set the displayed range of the image and of the overlay by dragging the two handles of the slider, or click on a value to type it exactly ([example](#minmax-controls)).
+* **Overlay Opacity and Colors**: Change the opacity of the overlay and choose among six colormaps. Binary masks are visible as soon as they are loaded.
+* **Region Inspection**: Inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file.
+* **Region Search**: Click on the region name in the sidebar to search a region by name or acronym and move the crosshair to it ([example](#region-search)).
 * **Smooth Atlas Borders**: Region outlines are drawn as smooth vector lines on top of the image.
 * **Show Menu**: Toggle the crosshair and the atlas borders.
 * **Save PNG**: Save the current view as a PNG on the computer running the browser.
@@ -57,6 +61,15 @@ Installation with `pip install pqnio` is planned, but not available yet.
 
 ## Examples
 
+* [0. Scrolling through slices](#0-scrolling-through-slices)
+* [1. Basic Single Structural Volume](#1-basic-single-structural-volume)
+* [2. Base Image with Overlay](#2-base-image-with-overlay)
+  * [Min/max controls](#minmax-controls)
+* [3. Full Visualization (Base + Overlay + Atlas)](#3-full-visualization-base--overlay--atlas)
+  * [Region search](#region-search)
+* [4. High-Resolution Volumes (e.g., Allen Brain Atlas)](#4-high-resolution-volumes-eg-allen-brain-atlas)
+* [5. Use images in the workspace, loaded with nibabel](#5-use-images-in-the-workspace-loaded-with-nibabel)
+
 ### 0. Scrolling through slices
 > [!TIP]
 > In all the examples, use the mouse wheel or the tracking pad to scroll through slices.
@@ -69,7 +82,7 @@ Pass a single NIfTI file path to quickly inspect a structural scan.
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
     width=400,
     height=400
 )
@@ -81,20 +94,26 @@ pqnio(
 
 ### 2. Base Image with Overlay
 
-Add a statistical or functional mask overlay on top of your structural base image. You can adjust the opacity and min/max thresholds dynamically in the UI sidebar.
+Add a statistical or functional mask overlay on top of your structural base image. You can adjust the opacity and the min/max values in the sidebar, and the color in the `Color` menu.
 
 ```python
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
-    overlay_path=f'{data_folder}/HO_cortical_2mm.nii.gz',
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
+    overlay=f'{data_folder}/HO_cortical_2mm.nii.gz',
     width=400,
     height=400
 )
 ```
 
 ![Overlay Preview](./assets/overlay_preview.png)
+
+#### Min/max controls
+
+Drag the two handles to set the min and max of the image and of the overlay, or click on a value, type it and press Enter. Typed values can also be outside of the range of the data.
+
+![Min/max controls](./assets/pqnio_minmax.gif)
 
 ---
 
@@ -106,15 +125,23 @@ Load a base anatomical image, an overlay layer, and a parcellation atlas. The vi
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
-    overlay_path=f'{data_folder}/HO_cortical_2mm.nii.gz',
-    atlas_path=f'{data_folder}/HO_cortical_2mm.nii.gz',
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
+    overlay=f'{data_folder}/HO_cortical_2mm.nii.gz',
+    atlas=f'{data_folder}/HO_cortical_2mm.nii.gz',
     width=400,
     height=400
 )
 ```
 
 ![Full Visualization Preview](./assets/full_atlas_preview.png)
+
+#### Region search
+
+Click on the region name in the sidebar to open the list of all the regions. Type part of a name or acronym, then click on a region (or press Enter for the first one): the crosshair moves there.
+
+Only the regions present in the displayed volume are listed: very small ones can disappear with downsampling, and a larger `max_dim` brings them back.
+
+![Region search](./assets/pqnio_search.gif)
 
 ---
 
@@ -126,9 +153,9 @@ Use the `max_dim` parameter to control downsampling for smoother browser renderi
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/allen_histology.nii.gz',
-    overlay_path=f'{data_folder}/allen_vascular.nii.gz',
-    atlas_path=f'{data_folder}/allen_regions.nii.gz',
+    image=f'{data_folder}/allen_histology.nii.gz',
+    overlay=f'{data_folder}/allen_vascular.nii.gz',
+    atlas=f'{data_folder}/allen_regions.nii.gz',
     max_dim=256
 )
 ```
@@ -137,15 +164,47 @@ pqnio(
 
 ---
 
+### 5. use images in the workspace, loaded with nibabel
+
+`image`, `overlay` and `atlas` can also be images loaded or created with `nibabel`. Paths and images can be mixed.
+
+```python
+import nibabel as nib
+import numpy as np
+
+data_folder = 'data'
+
+brain = nib.load(f'{data_folder}/MNI152_T1_2mm_brain.nii.gz')
+regions = nib.load(f'{data_folder}/HO_cortical_2mm.nii.gz')
+
+# Create a new image in the workspace: only the brightest voxels of the brain
+data = brain.get_fdata()
+bright = nib.Nifti1Image(np.where(data > 7000, data, 0), brain.affine)
+
+pqnio(
+    image=brain,
+    overlay=bright,
+    atlas=regions,
+    width=400,
+    height=400
+)
+```
+
+![Workspace Images Preview](./assets/workspace_preview.png)
+
+Changes made in place to `img.get_fdata()` of an image loaded from a file are not displayed: create a new image with `nib.Nifti1Image`, as above. An atlas created in the workspace has no file next to which to look for the region names, so pass them with `labels_path`.
+
+---
+
 ## API Reference
 
-`pqnio(image_path, overlay_path=None, atlas_path=None, labels_path=None, width=400, height=400, colormap="red", max_dim=128)`
+`pqnio(image, overlay=None, atlas=None, labels_path=None, width=400, height=400, colormap="red", max_dim=128)`
 
 **Parameters:**
 
-* **`image_path`** *(str or Path)*: Path to the primary background NIfTI image.
-* **`overlay_path`** *(str or Path, optional)*: Path to an overlay volume (e.g., statistical map).
-* **`atlas_path`** *(str or Path, optional)*: Path to a discrete atlas volume for region boundary outlines.
+* **`image`** *(str, Path or nibabel image)*: Primary background NIfTI image.
+* **`overlay`** *(str, Path or nibabel image, optional)*: Overlay volume (e.g., statistical map).
+* **`atlas`** *(str, Path or nibabel image, optional)*: Discrete atlas volume for region boundary outlines.
 * **`labels_path`** *(str or Path, optional)*: Path to a `.labels` JSON file mapping region IDs to names. If omitted, labels are read from `attr["labels"]` in the atlas' `.json` sidecar, then from `<atlas_name>.labels` in the atlas directory.
 * **`width`** *(int)*: Canvas width in pixels (default: `400`).
 * **`height`** *(int)*: Canvas height in pixels (default: `400`).
@@ -170,5 +229,5 @@ MOST OF THE CODE WAS PRODUCED BY CLAUDE CODE. I USED MY EXPERIENCE IN NEUROIMAGI
 
 The MNI and the atlas come from an [FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/) installation. You can used them according to their [license](https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html).
 
-Also, everything is inside the `pqnio.py` file. I know it's not good practice to write a script with 1100+ lines of code instead of a proper modular architecture, but this way you only need to copy one file to use it.
+Also, everything is inside the `pqnio.py` file. I know it's not good practice to write a script with 1300+ lines of code instead of a proper modular architecture, but this way you only need to copy one file to use it.
 

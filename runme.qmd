@@ -1,5 +1,5 @@
 ---
-title: "pqnio: Lightweight Interactive NIfTI Viewer"
+title: "pqnio: Lightweight Interactive Offline NIfTI Viewer"
 format:
   html:
     theme: cerulean
@@ -9,14 +9,16 @@ format:
 jupyter: python3
 ---
 
-`pqnio` is a lightweight Python module for quick, interactive 2D slice visualization of NIfTI volumes (`.nii` / `.nii.gz`) directly inside Quarto reports (and maybe Jupyter Notebooks, but did not test it).
+`pqnio` is a lightweight Python module for quick, interactive 2D slice visualization of NIfTI volumes (`.nii` / `.nii.gz`) directly inside Quarto reports and Jupyter Notebooks and in the exported HTML version.
 
 
 ## Features
 
 - **Zero Heavy Dependencies**: Renders interactive HTML5 Canvas viewers directly in the notebook output.
 - **Multi-Volume Support**: Display base structural images, functional/statistical overlays, and parcellation atlases simultaneously.
+- **Min/Max Control**: Set the displayed range of the image and of the overlay by dragging the two handles of the slider, or click on a value to type it exactly.
 - **Region Inspection**: Click on voxels to inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file.
+- **Region Search**: Click on the region name in the sidebar to search a region by name and move the crosshair to it.
 - **Interactive Navigation**: Click and drag crosshairs, scroll through slices, and toggle between Coronal, Axial, and Sagittal views.
 - **Smooth Atlas Borders**: Region outlines are drawn as smooth vector lines on top of the image.
 - **Show Menu**: Toggle the crosshair and the atlas borders.
@@ -32,6 +34,8 @@ Install `nibabel`, `numpy` and `ipython` in the environment of your project:
 ``` bash
 pip install nibabel numpy ipython
 ```
+
+If you want to render the notebooks to html, you will also need to make sure that `quarto` and `jupyter` are installed in the environment.
 
 Clone this repository and copy the file `pqnio.py` next to your notebook. It is the only file you need:
 
@@ -60,9 +64,7 @@ Pass a single NIfTI file path to quickly inspect a structural scan.
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
-    width=400,
-    height=400
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz'
 )
 ```
 
@@ -70,16 +72,14 @@ pqnio(
 
 ### 2. Base Image with Overlay
 
-Add a statistical or functional mask overlay on top of your structural base image. You can adjust the opacity and min/max thresholds dynamically in the UI sidebar.
+Add a statistical or functional mask overlay on top of your structural base image. You can adjust the opacity and the min/max values dynamically in the UI sidebar.
 
 ```{python}
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
-    overlay_path=f'{data_folder}/HO_cortical_2mm.nii.gz',
-    width=400,
-    height=400,
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
+    overlay=f'{data_folder}/HO_cortical_2mm.nii.gz',
     colormap='Rainbow'
 )
 ```
@@ -90,15 +90,18 @@ pqnio(
 
 Load a base anatomical image, an overlay layer, and a parcellation atlas. The viewer automatically renders crisp region outlines and displays mapped label names in the sidebar.
 
+To find a region, click on its name in the sidebar: type part of a name or acronym, then click on a region (or press Enter for the first one) and the crosshair moves there. Only the regions present in the displayed volume are listed: very small ones can disappear with downsampling, and a larger `max_dim` brings them back.
+
 ```{python}
+
+from pqnio import pqnio
+
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
-    overlay_path=f'{data_folder}/HO_cortical_2mm.nii.gz',
-    atlas_path=f'{data_folder}/HO_cortical_2mm.nii.gz',
-    width=400,
-    height=400,
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
+    overlay=f'{data_folder}/HO_cortical_2mm.nii.gz',
+    atlas=f'{data_folder}/HO_cortical_2mm.nii.gz',
     colormap='Rainbow'
 )
 ```
@@ -114,9 +117,9 @@ Use the `max_dim` parameter to control downsampling for smoother browser renderi
 data_folder = 'data'
 
 pqnio(
-    image_path=f'{data_folder}/allen_histology.nii.gz',
-    overlay_path=f'{data_folder}/allen_vascular.nii.gz',
-    atlas_path=f'{data_folder}/allen_regions.nii.gz',
+    image=f'{data_folder}/allen_histology.nii.gz',
+    overlay=f'{data_folder}/allen_vascular.nii.gz',
+    atlas=f'{data_folder}/allen_regions.nii.gz',
     max_dim=256,
     colormap='Rainbow'
 )
@@ -124,17 +127,53 @@ pqnio(
 
 ------------------------------------------------------------------------
 
+### 5. use images in the workspace, loaded with nibabel
+
+`image`, `overlay` and `atlas` can also be images loaded or created with `nibabel`. Paths and images can be mixed.
+
+```{python}
+import nibabel as nib
+import numpy as np
+
+data_folder = 'data'
+
+brain = nib.load(f'{data_folder}/MNI152_T1_2mm_brain.nii.gz')
+regions = nib.load(f'{data_folder}/HO_cortical_2mm.nii.gz')
+
+pqnio(
+    image=brain,
+    overlay=regions,
+    atlas=regions,
+    colormap='Rainbow'
+)
+```
+
+
+------------------------------------------------------------------------
+
 ## API Reference
 
-`pqnio(image_path, overlay_path=None, atlas_path=None, labels_path=None, width=400, height=400, colormap="red", max_dim=128)`
+`pqnio(image, overlay=None, atlas=None, labels_path=None, width=400, height=400, colormap="red", max_dim=128)`
 
 **Parameters:**
 
-- **`image_path`** *(str or Path)*: Path to the primary background NIfTI image.
-- **`overlay_path`** *(str or Path, optional)*: Path to an overlay volume (e.g., statistical map).
-- **`atlas_path`** *(str or Path, optional)*: Path to a discrete atlas volume for region boundary outlines.
+- **`image`** *(str, Path or nibabel image)*: Primary background NIfTI image.
+- **`overlay`** *(str, Path or nibabel image, optional)*: Overlay volume (e.g., statistical map).
+- **`atlas`** *(str, Path or nibabel image, optional)*: Discrete atlas volume for region boundary outlines.
 - **`labels_path`** *(str or Path, optional)*: Path to a `.labels` JSON file mapping region IDs to names. If omitted, labels are read from `attr["labels"]` in the atlas' `.json` sidecar, then from `<atlas_name>.labels` in the atlas directory.
 - **`width`** *(int)*: Canvas width in pixels (default: `400`).
 - **`height`** *(int)*: Canvas height in pixels (default: `400`).
 - **`colormap`** *(str)*: Default colormap for overlay (`"red"`, `"green"`, `"blue"`, `"hot"`, `"cool"`, `"rainbow"`).
 - **`max_dim`** *(int)*: Maximum dimension size along any axis for performance downsampling (default: `128`).
+
+
+## Conversion to html
+### Quarto notebook
+```bash
+quarto render runme.qmd --to html
+```
+
+### Jupyter notebook
+```bash
+jupyter nbconvert --to html runme_jupyter.ipynb
+```
