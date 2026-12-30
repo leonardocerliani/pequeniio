@@ -1,7 +1,7 @@
 # Pequeñiio 🐟 (pqnio): Lightweight Interactive Offline NIfTI Viewer
 
+<span style="color: #3970d5;"><em>"If a picture is worth a thousand words, a volume is worth a thousand pictures"<em></span>
 
-_"If a picture is worth a thousand words, a volume is worth a thousand pictures"_
 
 _LC 2026-12-30_
 
