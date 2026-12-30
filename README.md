@@ -10,14 +10,12 @@ _LC 2026-12-30_
 
 - **_as well as_ in the exported offline HTML version** - so you can send a single file to your colleagues and they can have the same interactive experience in a web browser. 
 
-It shows an image, an overlay and an atlas together, from files or from images already loaded with `nibabel`, and lets you adjust the displayed values and **search the atlas regions by name**.
-
 The name PEQUEÑIIO is an acronym that shows its main features: **P**ortable **E**mbedded **Q**uick **U**tility for **E**xploring **NI**fTI **I**mages **O**ffline
 
 > [!NOTE]
 > If you use it and/or like it, consider starring this repo ⭐ to earn my sempiternal gratitude.
 
-I generate this - together with Claude - instead of using the wonderful [niivue](https://niivue.com/) because I wanted a simple widget that could be used in [Quarto](https://quarto.org/) `.qmd` or Jupyter notebooks _and_ generate a self-contained HTML version of the notebook with interactive usable viewers inside it.
+I generate this - together with Claude - instead of using the wonderful [niivue](https://niivue.com/) because I wanted a simple widget that could be used in [Quarto](https://quarto.org/) `.qmd` or [Jupyter](https://jupyter.org/) notebooks _and_ generate a self-contained HTML version of the notebook with interactive usable viewers inside it.
 
 ## For the impatient
 
@@ -94,15 +92,20 @@ pqnio("myNifti.nii.gz")
 
 ## Features (besides the obvious ones)
 
-* **Zero Heavy Dependencies**: Renders interactive HTML5 Canvas viewers directly in the notebook output cell.
 * **Files or Workspace Images**: Pass the path of a NIfTI file, or an image loaded or created with `nibabel` ([example](#5-use-images-in-the-workspace-loaded-with-nibabel)).
-* **Min/Max Control**: Set the displayed range of the image and of the overlay by dragging the two handles of the slider, or click on a value to type it exactly ([example](#minmax-controls)).
-* **Region Inspection**: Inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file.
+
+* **Region Inspection**: Inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file. [Making your own atlas](#6-make-your-own-atlas) is straightforward.
+
 * **Region Search**: Click on the region name in the sidebar to search a region by name or acronym and move the crosshair to it ([example](#region-search)).
+
+* **Min/Max Control**: Set the displayed range of the image and of the overlay by dragging the two handles of the slider, or click on a value to type it exactly ([example](#minmax-controls)).
+
 * **Different Voxel Sizes**: An overlay or atlas with another voxel size (e.g. 4 mm on a 2 mm image) is resampled to the grid of the image ([details](#different-voxel-sizes)).
+
 * **Safe Validation**: Shows an error card for missing files and for volumes that cannot be placed on the image.
 
-
+* **Zero Heavy Dependencies**: Renders interactive HTML5 Canvas viewers directly in the notebook output cell.
+ 
 ---
 
 ## Examples
