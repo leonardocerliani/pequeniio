@@ -95,7 +95,7 @@ pqnio("myNifti.nii.gz")
 
 * **Files or Workspace Images**: Pass the path of a NIfTI file, or an image loaded or created with `nibabel` ([example](#5-use-images-in-the-workspace-loaded-with-nibabel)).
 
-* **Region Inspection**: Inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file. [Making your own atlas](#6-make-your-own-atlas) is straightforward.
+* **Region Inspection**: Inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file. [Making your own atlas](#6-make-your-own-atlas) is straightforward (especially with the provided [claude skill](https://github.com/leonardocerliani/pequeniio/tree/main/.claude/skills/make-atlas)).
 
 * **Region Search**: Click on the region name in the sidebar to search a region by name or acronym and move the crosshair to it ([example](#region-search)).
 
