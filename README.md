@@ -13,6 +13,9 @@ It shows an image, an overlay and an atlas together, from files or from images a
 
 The name PEQUEÑIIO is an acronym that shows its main features: **P**ortable **E**mbedded **Q**uick **U**tility for **E**xploring **NI**fTI **I**mages **O**ffline
 
+> [!NOTE]
+> If you use it and/or like it, consider starring this repo ⭐ to earn my sempiternal gratitude.
+
 ![Overview: slices, views, min/max controls and region search](./assets/pqnio_overview.gif)
 
 ## Motivation
@@ -52,7 +55,7 @@ pip install nibabel numpy ipython
 
 Optionally also install `quarto` and `jupyter` to render the notebooks to html.
 
-Clone this repository and copy the file `pqnio.py` next to your notebook. It is the only file you need:
+Clone this repository and **copy the file `pqnio.py` next to your notebook. It is the only file you need**:
 
 ```bash
 git clone https://github.com/leonardocerliani/pequeniio.git
@@ -65,7 +68,9 @@ Then import the viewer function in Python:
 from pqnio import pqnio
 ```
 
-Installation with `pip install pqnio` is planned, but not available yet.
+> [!NOTE]
+> Installation with `pip install pqnio` is planned, but not available yet.
+
 
 ---
 
