@@ -306,6 +306,46 @@ The same labels can instead go in the JSON sidecar of the volume, `my_atlas.json
 
 If both files have labels, those in the sidecar are used.
 
+#### Let Claude make the labels file
+
+If you don't want to write JSON, the `make-atlas` skill lets [Claude](https://claude.com) do it from a table. It also checks that the volume and the table fit together.
+
+**You need two files.**
+
+**1. The atlas volume** (`my_atlas.nii.gz` or `.nii`)
+
+* 3D, one whole number per voxel: the region ID, and `0` outside all regions.
+* In the same space as the image you will show it on. The voxel size can differ.
+* If you resampled it, use *nearest neighbour*. Other methods average neighbouring IDs and create regions that don't exist.
+
+**2. A table of regions** (`.csv`, for example saved from Excel, or a pandas DataFrame)
+
+| id | name              | acronym |
+|----|-------------------|---------|
+| 1  | Left hippocampus  | lHip    |
+| 2  | Right hippocampus | rHip    |
+
+The same table as a CSV file:
+
+```csv
+id,name,acronym
+1,Left hippocampus,lHip
+2,Right hippocampus,rHip
+```
+
+* One row per region. Every ID in the volume needs a row; `0` needs none.
+* `id`: a whole number, each used once. `name`: not empty. `acronym`: optional, the column can be left out.
+* In Excel: **File → Save As → CSV**.
+
+**Then ask Claude:** "Make an atlas from `my_atlas.nii.gz` and `my_regions.csv`."
+
+**You get** `my_atlas.labels`. Keep it in the same folder as the volume, with the same name, and use `pqnio('my_brain.nii.gz', atlas='my_atlas.nii.gz')`.
+
+**Where to get the skill**
+
+* **claude.ai:** download [make-atlas-skill.zip](make-atlas-skill.zip), add it in the Skills settings, then attach your two files to a chat. The files are uploaded to Anthropic, so don't attach data that you are not allowed to share.
+* **Claude Code:** start it in a clone of this repository, where the skill is found automatically, or copy the folder `.claude/skills/make-atlas` into `~/.claude/skills/`.
+
 ---
 
 ## API Reference

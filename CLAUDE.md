@@ -24,6 +24,7 @@ pqnio("data/MNI152_T1_2mm_brain.nii.gz")
 - `pyproject.toml`: package metadata, dependencies and pytest settings; only `pqnio.py` goes into the package
 - `versions/`: last working versions of `pqnio.py`, kept by the user (`pqnio_0.1.py`, `pqnio_0.2.py`, `pqnio_0.3.py`, `pqnio_0.4.1.py`, ...). Don't modify them.
 - `example_colab.ipynb`: demo behind the "Open in Colab" button of the README; it clones `main` from GitHub, so it shows what is pushed
+- `.claude/skills/make-atlas/`: skill that makes atlas labels from a volume and a CSV (`make_atlas.py`, standalone; its checks mirror `_resample_to_base`), with tests in `tests/test_make_atlas.py`. `make-atlas-skill.zip` is the same folder for claude.ai: rebuild it after changing the skill (a test compares them)
 - `LICENSE`: MIT, for the code only (not `data/`)
 - `README.md`: user documentation
 - `example.qmd`: runnable version of the README examples; `example.html` is its rendered output (about 9 MB)
