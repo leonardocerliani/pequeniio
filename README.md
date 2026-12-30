@@ -17,10 +17,15 @@ The name PEQUEÑIIO is an acronym that shows its main features: **P**ortable **E
 > [!NOTE]
 > If you use it and/or like it, consider starring this repo ⭐ to earn my sempiternal gratitude.
 
-I generate this - together with Claude - instead of using the wonderful [niivue](https://niivue.com/) because I wanted a simple widget that could be used in [Quarto](https://quarto.org/) `.qmd` or Jupyter notebooks _and_ **generate a self-contained HTML version of the notebook with interactive usable viewers inside it**.
+I generate this - together with Claude - instead of using the wonderful [niivue](https://niivue.com/) because I wanted a simple widget that could be used in [Quarto](https://quarto.org/) `.qmd` or Jupyter notebooks _and_ generate a self-contained HTML version of the notebook with interactive usable viewers inside it.
 
-> [!TIP]
-> To experience the final product, download the [runme.html](https://github.com/leonardocerliani/pequeniio/blob/main/runme.html) on your computer, and double click it to open it in a browser.
+## For the impatient
+
+- **download the [runme.html](https://github.com/leonardocerliani/pequeniio/blob/main/runme.html) on your computer, and double click it to open it in a browser.**
+
+- **or try it in colab &nbsp; [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)**
+
+<br>
 
 ![Overview: slices, views, min/max controls and region search](./assets/pqnio_overview.gif)
 
@@ -30,7 +35,7 @@ I generate this - together with Claude - instead of using the wonderful [niivue]
 Read the [Disclaimer](#disclaimer) first.
 
 <details>
-<summary open><strong>Try online before installing</strong> (for the impatient) 
+<summary open><strong>Try online before installing</strong> 
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)
 
