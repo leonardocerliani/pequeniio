@@ -23,6 +23,7 @@ pqnio("data/MNI152_T1_2mm_brain.nii.gz")
 - `tests/test_pqnio.py`: pytest suite on small synthetic volumes (Python side only, not the JavaScript)
 - `pyproject.toml`: package metadata, dependencies and pytest settings; only `pqnio.py` goes into the package
 - `versions/`: last working versions of `pqnio.py`, kept by the user (`pqnio_0.1.py`, `pqnio_0.2.py`, `pqnio_0.3.py`, `pqnio_0.4.1.py`, ...). Don't modify them.
+- `runme_colab.ipynb`: demo behind the "Open in Colab" button of the README; it clones `main` from GitHub, so it shows what is pushed
 - `LICENSE`: MIT, for the code only (not `data/`)
 - `README.md`: user documentation
 - `runme.qmd`: runnable version of the README examples; `runme.html` is its rendered output (about 9 MB)

@@ -177,5 +177,5 @@ quarto render runme.qmd --to html
 
 ### Jupyter notebook
 ```bash
-jupyter nbconvert --to html runme_jupyter.ipynb
+jupyter nbconvert --to html your_notebook.ipynb
 ```

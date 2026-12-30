@@ -1,5 +1,9 @@
 # Pequeñiio 🐟 (pqnio): Lightweight Interactive Offline NIfTI Viewer
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)
+
+**Try it in your browser, with nothing to install:** click the button above, then `Runtime` → `Run all` (needs a Google account).
+
 _"If a picture is worth a thousand words, a volume is worth a thousand pictures"_
 
 _LC 2026-12-30_
@@ -307,7 +311,7 @@ quarto render runme.qmd --to html
 
 ### Jupyter notebook
 ```bash
-jupyter nbconvert --to html runme_jupyter.ipynb
+jupyter nbconvert --to html your_notebook.ipynb
 ```
 
 
