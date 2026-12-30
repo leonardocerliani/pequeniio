@@ -1,8 +1,5 @@
 # Pequeñiio 🐟 (pqnio): Lightweight Interactive Offline NIfTI Viewer
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)
-
-**Try it in your browser, with nothing to install:** click the button above, then `Runtime` → `Run all` (needs a Google account).
 
 _"If a picture is worth a thousand words, a volume is worth a thousand pictures"_
 
@@ -30,6 +27,63 @@ To see the final product, you can open the `runme.html` in a browser or render t
 
 ---
 
+## Installation
+Read the [Disclaimer](#disclaimer) first.
+
+
+**No installation** (Try it online, for the impatient)
+
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)
+
+---
+
+<details>
+<summary><strong>By cloning this repo as a sample project</strong></summary>
+
+This gives you straightforward access with the images included in this repo
+
+```bash
+# Clone the repo
+git clone https://github.com/leonardocerliani/pequeniio.git
+
+# Create a python virtual environment and activate it
+python3 -m venv .venv
+source .venv/bin/activate
+
+# Install the dependencies (add also quarto if you are into that like me ;)
+pip install nibabel numpy ipython jupyter
+
+# Open the jupyter notebook and Run > Run All Cells
+jupyter notebook runme.ipynb
+```
+
+</details>
+
+---
+
+<details>
+<summary><strong>In your own project</strong></summary>
+
+1. Download the file [`pqnio.py`](https://github.com/leonardocerliani/pequeniio/blob/main/pqnio.py) into the folder where your project lives.
+
+2. Activate your python environment (virtual environment, conda _aut similia_) and make sure you have the dependencies in the `requirement.txt` file, or just do `pip install -r requirements.txt`.
+
+3. Launch your jupyter/quarto notebook and import pqnio with the following
+
+```python
+from pqnio import pqnio
+
+# then for instance (more examples below)
+pqnio("myNifti.nii.gz")
+```
+
+</details>
+
+> [!NOTE]
+> Installation with `pip install pqnio` is planned, but not available yet.
+
+---
+
 ## Features
 
 * **Zero Heavy Dependencies**: Renders interactive HTML5 Canvas viewers directly in the notebook output cell.
@@ -45,36 +99,6 @@ To see the final product, you can open the `runme.html` in a browser or render t
 * **Save PNG**: Save the current view as a PNG on the computer running the browser.
 * **Different Voxel Sizes**: An overlay or atlas with another voxel size (e.g. 4 mm on a 2 mm image) is resampled to the grid of the image ([details](#different-voxel-sizes)).
 * **Safe Validation**: Shows an error card for missing files and for volumes that cannot be placed on the image.
-
----
-
-## Installation
-
-Read the [Disclaimer](#disclaimer) first.
-
-Install `nibabel`, `numpy` and `ipython` in the environment of your project:
-
-```bash
-pip install nibabel numpy ipython
-```
-
-Optionally also install `quarto` and `jupyter` to render the notebooks to html.
-
-Clone this repository and **copy the file `pqnio.py` next to your notebook. It is the only file you need**:
-
-```bash
-git clone https://github.com/leonardocerliani/pequeniio.git
-cp pequeniio/pqnio.py /path/to/your/project/
-```
-
-Then import the viewer function in Python:
-
-```python
-from pqnio import pqnio
-```
-
-> [!NOTE]
-> Installation with `pip install pqnio` is planned, but not available yet.
 
 
 ---
