@@ -19,9 +19,9 @@ I generate this - together with Claude - instead of using the wonderful [niivue]
 
 ## For the impatient
 
-- **download the [runme.html](https://github.com/leonardocerliani/pequeniio/blob/main/runme.html) on your computer, and double click it to open it in a browser.**
+- **download the [example.html](https://github.com/leonardocerliani/pequeniio/blob/main/example.html) on your computer, and double click it to open it in a browser.**
 
-- **or try it in colab &nbsp; [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)**
+- **or try it in colab &nbsp; [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/example_colab.ipynb)**
 
 <br>
 
@@ -35,7 +35,7 @@ Read the [Disclaimer](#disclaimer) first.
 <details>
 <summary open><strong>Try online before installing</strong> 
 
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/example_colab.ipynb)
 
 </summary>
 </details>
@@ -58,7 +58,7 @@ source .venv/bin/activate
 pip install nibabel numpy ipython jupyter
 
 # Open the jupyter notebook and Run > Run All Cells
-jupyter notebook runme.ipynb
+jupyter notebook example.ipynb
 ```
 
 </details>
@@ -335,7 +335,7 @@ pytest
 ## Conversion to html
 ### Quarto notebook
 ```bash
-quarto render runme.qmd --to html
+quarto render example.qmd --to html
 ```
 
 ### Jupyter notebook

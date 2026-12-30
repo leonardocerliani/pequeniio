@@ -172,7 +172,7 @@ pqnio(
 ## Conversion to html
 ### Quarto notebook
 ```bash
-quarto render runme.qmd --to html
+quarto render example.qmd --to html
 ```
 
 ### Jupyter notebook

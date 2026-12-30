@@ -23,13 +23,13 @@ pqnio("data/MNI152_T1_2mm_brain.nii.gz")
 - `tests/test_pqnio.py`: pytest suite on small synthetic volumes (Python side only, not the JavaScript)
 - `pyproject.toml`: package metadata, dependencies and pytest settings; only `pqnio.py` goes into the package
 - `versions/`: last working versions of `pqnio.py`, kept by the user (`pqnio_0.1.py`, `pqnio_0.2.py`, `pqnio_0.3.py`, `pqnio_0.4.1.py`, ...). Don't modify them.
-- `runme_colab.ipynb`: demo behind the "Open in Colab" button of the README; it clones `main` from GitHub, so it shows what is pushed
+- `example_colab.ipynb`: demo behind the "Open in Colab" button of the README; it clones `main` from GitHub, so it shows what is pushed
 - `LICENSE`: MIT, for the code only (not `data/`)
 - `README.md`: user documentation
-- `runme.qmd`: runnable version of the README examples; `runme.html` is its rendered output (about 9 MB)
+- `example.qmd`: runnable version of the README examples; `example.html` is its rendered output (about 9 MB)
 - `data/`: example volumes (MNI and Harvard-Oxford from FSL, Allen mouse atlas) with their label files
 - `assets/`: animated GIFs of the README (no still images: the viewer is interactive), all made by `assets/make_gifs.py` (needs playwright, Chrome and ffmpeg; the command is at the top of the file). The examples are recorded from the code in the README. Regenerate them when the interface changes.
-- `requirements.txt`: pinned environment (Python 3.10)
+- `requirements.txt`: minimal dependencies to use `pqnio.py` and export notebooks to HTML; `dev_requirements.txt`: pinned development environment (Python 3.10)
 
 ## How it works
 `pqnio()` returns an `IPython.display.HTML` object. Steps, in order:
@@ -83,12 +83,12 @@ Proposed, not decided. Ask before starting any of them.
 - Every element id contains the per-call `uid`, so that several viewers work on the same page. Do the same for new elements.
 - Private helpers start with `_` and have a short docstring. The `pqnio()` docstring is in Markdown.
 - Prefer small, readable changes. Don't reformat code you aren't otherwise changing.
-- When parameters or features change, update the docstring, `README.md` and `runme.qmd` together.
+- When parameters or features change, update the docstring, `README.md` and `example.qmd` together.
 
 ## Working in this repo
 - Use the virtual environment: `source .venv/bin/activate`. Don't install packages without asking.
 - Run the tests with `pytest` from the repo root after changing `pqnio.py`.
-- Don't open `.nii.gz` files or `runme.html` with the file-reading tool, and don't print the HTML returned by `pqnio()`: it contains the encoded volumes. Inspect volumes with nibabel and print only shapes, types and summary statistics.
+- Don't open `.nii.gz` files or `example.html` with the file-reading tool, and don't print the HTML returned by `pqnio()`: it contains the encoded volumes. Inspect volumes with nibabel and print only shapes, types and summary statistics.
 - Don't modify `data/`.
-- The user renders `runme.qmd`. Don't run `quarto render` unless asked.
+- The user renders `example.qmd`. Don't run `quarto render` unless asked.
 - Commit or push only when asked.
