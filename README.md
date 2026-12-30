@@ -1,4 +1,4 @@
-# Pequeñiio 🐟 (pqnio): Lightweight Interactive Offline NIfTI Viewer
+# Pequéñiio 🐟 (pqnio): Lightweight Interactive Offline NIfTI Viewer
 
 _**“If a picture is worth a thousand words, a volume is worth a thousand pictures.”**_
 
