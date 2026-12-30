@@ -346,7 +346,7 @@ jupyter nbconvert --to html your_notebook.ipynb
 The code is released under the [MIT license](LICENSE). The license does not cover the example volumes in `data/`, which keep their own terms: see the note about the FSL files in the [Disclaimer](#disclaimer).
 
 ## Disclaimer
-MOST OF THE CODE WAS PRODUCED BY CLAUDE CODE. I USED MY EXPERIENCE IN NEUROIMAGING TO DRIVE IT, BUT IT CAN BREAK. I JUST WANTED A SIMPLE VIEWER TO USE IN QUARTO NOTEBOOKS. USE IT AT YOUR OWN RISK. I DECLINE ANY RESPONSIBILITY FOR WHATEVER YOU MIGHT DO WITH THIS CODE.
+I USED MY EXPERIENCE IN NEUROIMAGING TO DRIVE CLAUDE TO WRITE THE CODE. USE IT AT YOUR OWN RISK. I DECLINE ANY RESPONSIBILITY FOR WHATEVER YOU MIGHT DO WITH THIS CODE.
 
 The MNI and the atlas come from an [FSL](https://fsl.fmrib.ox.ac.uk/fsl/docs/) installation. You can used them according to their [license](https://fsl.fmrib.ox.ac.uk/fsl/docs/license.html).
 
