@@ -1,17 +1,25 @@
-# Pequeñiio (pqnio): Lightweight Interactive NIfTI Viewer
+# Pequeñiio (pqnio): Lightweight Interactive Offline NIfTI Viewer
 
+_"If an image is worth a thousand pictures, a volume is worth a thousand images"_
 
-LC 20260907
+_LC 2026-12-30_
 
-`pqnio` is a lightweight Python module for quick, interactive 2D slice visualization of NIfTI volumes (`.nii` / `.nii.gz`) directly inside Quarto reports and Jupyter Notebooks and in the exported HTML version. It shows an image, an overlay and an atlas together, from files or from images already loaded with `nibabel`, and lets you adjust the displayed values and search the atlas regions by name. The name was inspired by the need to "quickly peek into a nifti image in a quarto (notebook)".
+`pqnio` is a lightweight Python module for 
+- **quick, interactive 2D slice visualization** of NIfTI volumes inside Jupyter Notebooks and Quarto reports. 
+
+- **_as well as_ in the exported offline HTML version** - so you can send a single file to your colleagues and they can have the same interactive experience in a web browser. 
+
+It shows an image, an overlay and an atlas together, from files or from images already loaded with `nibabel`, and lets you adjust the displayed values and **search the atlas regions by name**.
+
+The name PEQUEÑIIO is an acronym that shows its main features: **P**ortable **E**mbedded **Q**uick **U**tility for **E**xploring **NI**fTI **I**mages **O**ffline
 
 ![Overview: slices, views, min/max controls and region search](./assets/pqnio_overview.gif)
 
 ## Motivation
 
-I generate this - together with Claude - instead of using the wonderful [niivue](https://niivue.com/) because I wanted a simple widget that could be used in [Quarto](https://quarto.org/) `.qmd` notebooks inside [Positron](https://positron.posit.co/) _and_ **generate a self-contained HTML version of the notebook with interactive usable viewers inside it**.
+I generate this - together with Claude - instead of using the wonderful [niivue](https://niivue.com/) because I wanted a simple widget that could be used in [Quarto](https://quarto.org/) `.qmd` or Jupyter notebooks _and_ **generate a self-contained HTML version of the notebook with interactive usable viewers inside it**.
 
-To see the final product, you can render the `runme.qmd` (once everything has been setup - see below) or open the `runme.html` in a browser.
+To see the final product, you can open the `runme.html` in a browser or render the `runme.qmd` (once everything has been setup - see below).
 
 ---
 
