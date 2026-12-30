@@ -30,12 +30,14 @@ To see the final product, you can open the `runme.html` in a browser or render t
 ## Installation
 Read the [Disclaimer](#disclaimer) first.
 
-
-**No installation** (Try it online, for the impatient)
+<details>
+<summary open><strong>Try online before installing</strong> (for the impatient) 
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/leonardocerliani/pequeniio/blob/main/runme_colab.ipynb)
 
----
+</summary>
+</details>
+
 
 <details>
 <summary><strong>By cloning this repo as a sample project</strong></summary>
@@ -59,7 +61,7 @@ jupyter notebook runme.ipynb
 
 </details>
 
----
+<br>
 
 <details>
 <summary><strong>In your own project</strong></summary>
@@ -79,24 +81,20 @@ pqnio("myNifti.nii.gz")
 
 </details>
 
+<br>
+
 > [!NOTE]
 > Installation with `pip install pqnio` is planned, but not available yet.
 
 ---
 
-## Features
+## Features (besides the obvious ones)
 
 * **Zero Heavy Dependencies**: Renders interactive HTML5 Canvas viewers directly in the notebook output cell.
-* **Multi-Volume Support**: Display base structural images, functional/statistical overlays, and parcellation atlases simultaneously.
 * **Files or Workspace Images**: Pass the path of a NIfTI file, or an image loaded or created with `nibabel` ([example](#5-use-images-in-the-workspace-loaded-with-nibabel)).
-* **Interactive Navigation**: Click and drag crosshairs, scroll through slices, and toggle between Coronal, Axial, and Sagittal views.
 * **Min/Max Control**: Set the displayed range of the image and of the overlay by dragging the two handles of the slider, or click on a value to type it exactly ([example](#minmax-controls)).
-* **Overlay Opacity and Colors**: Change the opacity of the overlay and choose among six colormaps. Binary masks are visible as soon as they are loaded.
 * **Region Inspection**: Inspect base intensities, overlay values, and region labels mapped automatically from the atlas' `.json` sidecar or `.labels` file.
 * **Region Search**: Click on the region name in the sidebar to search a region by name or acronym and move the crosshair to it ([example](#region-search)).
-* **Smooth Atlas Borders**: Region outlines are drawn as smooth vector lines on top of the image.
-* **Show Menu**: Toggle the crosshair and the atlas borders.
-* **Save PNG**: Save the current view as a PNG on the computer running the browser.
 * **Different Voxel Sizes**: An overlay or atlas with another voxel size (e.g. 4 mm on a 2 mm image) is resampled to the grid of the image ([details](#different-voxel-sizes)).
 * **Safe Validation**: Shows an error card for missing files and for volumes that cannot be placed on the image.
 
