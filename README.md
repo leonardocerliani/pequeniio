@@ -5,6 +5,8 @@
 
 _LC 2026-12-30_
 
+<br>
+
 `pqnio` is a lightweight Python module for 
 - **quick, interactive 2D slice visualization** of NIfTI volumes inside Jupyter Notebooks and Quarto reports. 
 
