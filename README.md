@@ -23,7 +23,7 @@ The name PEQUEÑIIO is an acronym that shows its main features: **P**ortable **E
 
 I generate this - together with Claude - instead of using the wonderful [niivue](https://niivue.com/) because I wanted a simple widget that could be used in [Quarto](https://quarto.org/) `.qmd` or Jupyter notebooks _and_ **generate a self-contained HTML version of the notebook with interactive usable viewers inside it**.
 
-To see the final product, you can open the `runme.html` in a browser or render the `runme.qmd` (once everything has been setup - see below).
+To see the final product, you can download the [runme.html](https://github.com/leonardocerliani/pequeniio/blob/main/runme.html) on your computer, and double click it to open it in a browser.
 
 ---
 
