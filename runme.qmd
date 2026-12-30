@@ -23,7 +23,8 @@ jupyter: python3
 - **Smooth Atlas Borders**: Region outlines are drawn as smooth vector lines on top of the image.
 - **Show Menu**: Toggle the crosshair and the atlas borders.
 - **Save PNG**: Save the current view as a PNG on the computer running the browser.
-- **Safe Validation**: Automatically checks that all volumes have the same shape and voxel size and gracefully catches errors.
+- **Different Voxel Sizes**: An overlay or atlas with another voxel size is resampled to the grid of the image by nearest neighbour, using the affines. It must have the same orientation and cover at least half of the image.
+- **Safe Validation**: Shows an error card for missing files and for volumes that cannot be placed on the image.
 
 ------------------------------------------------------------------------
 
@@ -82,6 +83,7 @@ pqnio(
     overlay=f'{data_folder}/HO_cortical_2mm.nii.gz',
     colormap='Rainbow'
 )
+
 ```
 
 ------------------------------------------------------------------------

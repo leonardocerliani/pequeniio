@@ -1,4 +1,5 @@
 # version history
+# 0.5.0 overlay and atlas with a different voxel size are resampled to the image grid
 # 0.4.1 Color menu highlights the starting colormap
 # 0.4.0 min/max controls for image and overlay, masks visible at load
 # 0.3 search atlas regions by name
@@ -89,8 +90,8 @@ def _labels_from_sidecar(nii_path):
 def _load_volume(source, role):
     """Loads a volume from a NIfTI path or a nibabel image. `role` is "Image", "Overlay" or "Atlas".
 
-    Returns `(data, zooms, name, path)`: `data` is 3D and in canonical orientation, `path` is `None` for
-    images that do not come from a file. NaN and infinite values are replaced with 0.
+    Returns `(data, zooms, affine, name, path)`: `data` is 3D and in canonical orientation, like `affine`.
+    `path` is `None` for images that do not come from a file. NaN and infinite values are replaced with 0.
     """
     if isinstance(source, (str, Path)):
         path = Path(source).resolve()
@@ -115,7 +116,36 @@ def _load_volume(source, role):
         data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
 
     zooms = np.round(img.header.get_zooms()[:3], 4)
-    return data, zooms, path.name if path else role.lower(), path
+    return data, zooms, img.affine, path.name if path else role.lower(), path
+
+
+def _resample_to_base(data, affine, base_shape, base_affine):
+    """Puts a volume on the voxel grid of the base image, by nearest neighbour in world coordinates.
+
+    No interpolation, so atlas labels stay valid. Base voxels outside of the volume become 0.
+    Raises `ValueError` if the two grids are rotated relative to each other or barely overlap.
+    """
+    to_source = np.linalg.solve(affine, base_affine)   # base voxel indices -> volume voxel indices
+    scale, shift = np.diag(to_source)[:3], to_source[:3, 3]
+    # How far (in voxels) the rotation or shear between the grids moves a voxel across the base image
+    drift = np.abs(to_source[:3, :3] - np.diag(scale)) @ (np.array(base_shape) - 1)
+    if drift.max() > 0.1:
+        raise ValueError("The voxel axes are not aligned with those of the base image.")
+
+    source_index, inside = [], []
+    for n_base, n_source, step, offset in zip(base_shape, data.shape, scale, shift):
+        # Halfway between two voxels always rounds up, also with small errors in the affine
+        index = np.floor(step * np.arange(n_base) + offset + 0.5 + 1e-3).astype(int)
+        keep = (index >= 0) & (index < n_source)
+        inside.append(keep)
+        source_index.append(index[keep])
+
+    if np.prod([keep.mean() for keep in inside]) < 0.5:
+        raise ValueError("It covers less than half of the base image. Check the affines of the two files.")
+
+    resampled = np.zeros(base_shape, dtype=data.dtype)
+    resampled[np.ix_(*inside)] = data[np.ix_(*source_index)]
+    return resampled
 
 
 def _range_row(row_id):
@@ -146,6 +176,10 @@ def pqnio(
         **Parameters**
 
         `image`, `overlay` and `atlas` can each be a path or an image loaded or created with nibabel.
+
+        `overlay` and `atlas` can have a different voxel size or field of view than `image`: they are then
+        resampled to the grid of `image` by nearest neighbour, using the affines. Their voxel axes must be
+        aligned with those of `image` (no relative rotation), and they must cover at least half of it.
 
         * **image** (`str | Path | nibabel image`): Base NIfTI volume (e.g., `.nii.gz`).
         * **overlay** (`str | Path | nibabel image | None`, default `None`): Secondary volume overlaid on `image`.
@@ -183,7 +217,7 @@ def pqnio(
         """
     # 1. Load Base Image & Validate Dimensions
     try:
-        data, base_zooms, bg_filename, _ = _load_volume(image, "Image")
+        data, base_zooms, base_affine, bg_filename, _ = _load_volume(image, "Image")
         base_shape = data.shape[:3]
 
         # 2. Validate and Load Overlay
@@ -192,17 +226,21 @@ def pqnio(
         overlay_filename = ""
 
         if has_overlay:
-            ov_data, ov_zooms, overlay_filename, _ = _load_volume(overlay, "Overlay")
+            ov_data, ov_zooms, ov_affine, overlay_filename, _ = _load_volume(overlay, "Overlay")
             ov_shape = ov_data.shape[:3]
 
             if base_shape != ov_shape or not np.array_equal(base_zooms, ov_zooms):
-                raise ValueError(
-                    f"<b>Overlay Dimension Mismatch</b><br><br>"
-                    f"<b>Base Image ({bg_filename}):</b><br>"
-                    f"• Shape: {base_shape}<br>• Voxel Sizes: {base_zooms.tolist()} mm<br><br>"
-                    f"<b>Overlay ({overlay_filename}):</b><br>"
-                    f"• Shape: {ov_shape}<br>• Voxel Sizes: {ov_zooms.tolist()} mm"
-                )
+                try:
+                    ov_data = _resample_to_base(ov_data, ov_affine, base_shape, base_affine)
+                except ValueError as err:
+                    raise ValueError(
+                        f"<b>Overlay Dimension Mismatch</b><br><br>"
+                        f"{err}<br><br>"
+                        f"<b>Base Image ({bg_filename}):</b><br>"
+                        f"• Shape: {base_shape}<br>• Voxel Sizes: {base_zooms.tolist()} mm<br><br>"
+                        f"<b>Overlay ({overlay_filename}):</b><br>"
+                        f"• Shape: {ov_shape}<br>• Voxel Sizes: {ov_zooms.tolist()} mm"
+                    )
 
         # 3. Validate and Load Atlas
         has_atlas = atlas is not None
@@ -211,17 +249,21 @@ def pqnio(
         atlas_labels = {}
 
         if has_atlas:
-            atl_data, atl_zooms, atlas_filename, atl_path = _load_volume(atlas, "Atlas")
+            atl_data, atl_zooms, atl_affine, atlas_filename, atl_path = _load_volume(atlas, "Atlas")
             atl_shape = atl_data.shape[:3]
 
             if base_shape != atl_shape or not np.array_equal(base_zooms, atl_zooms):
-                raise ValueError(
-                    f"<b>Atlas Dimension Mismatch</b><br><br>"
-                    f"<b>Base Image ({bg_filename}):</b><br>"
-                    f"• Shape: {base_shape}<br>• Voxel Sizes: {base_zooms.tolist()} mm<br><br>"
-                    f"<b>Atlas ({atlas_filename}):</b><br>"
-                    f"• Shape: {atl_shape}<br>• Voxel Sizes: {atl_zooms.tolist()} mm"
-                )
+                try:
+                    atl_data = _resample_to_base(atl_data, atl_affine, base_shape, base_affine)
+                except ValueError as err:
+                    raise ValueError(
+                        f"<b>Atlas Dimension Mismatch</b><br><br>"
+                        f"{err}<br><br>"
+                        f"<b>Base Image ({bg_filename}):</b><br>"
+                        f"• Shape: {base_shape}<br>• Voxel Sizes: {base_zooms.tolist()} mm<br><br>"
+                        f"<b>Atlas ({atlas_filename}):</b><br>"
+                        f"• Shape: {atl_shape}<br>• Voxel Sizes: {atl_zooms.tolist()} mm"
+                    )
 
             # Labels: explicit labels_path > json sidecar > legacy <name>.labels file
             if labels_path is not None:

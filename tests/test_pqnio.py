@@ -227,6 +227,63 @@ def test_nan_and_inf_become_zero():
     assert _encode_volume(expected)[0] in html
 
 
+# --- Different voxel size ---
+
+
+def grid(zoom, origin=(0.0, 0.0, 0.0)):
+    """Affine of an isotropic grid with the first voxel at `origin`."""
+    affine = np.diag([zoom, zoom, zoom, 1.0])
+    affine[:3, 3] = origin
+    return affine
+
+
+def numbered(shape):
+    """A volume with a different value in every voxel."""
+    return np.arange(1, np.prod(shape) + 1, dtype=np.int16).reshape(shape)
+
+
+@pytest.mark.parametrize("argument", ["overlay", "atlas"])
+def test_coarser_volume_is_resampled(argument):
+    data = numbered((3, 4, 4))
+    base = nib.Nifti1Image(numbered(SHAPE), grid(2.0))
+    html = pqnio(base, **{argument: nib.Nifti1Image(data, grid(4.0))}).data
+    # Halfway voxels go to the next one; the last one along y is outside of the coarse grid
+    expected = data[np.ix_([0, 1, 1, 2, 2], [0, 1, 1, 2, 2, 3, 3], [0, 1, 1, 2, 2, 3, 3])]
+    expected = np.pad(expected, [(0, 1), (0, 0), (0, 1)])
+    assert ERROR_TITLE not in html
+    assert expected.shape == SHAPE
+    assert _encode_volume(expected)[0] in html
+
+
+def test_finer_volume_is_resampled():
+    data = numbered((12, 14, 16))
+    base = nib.Nifti1Image(numbered(SHAPE), grid(2.0))
+    html = pqnio(base, overlay=nib.Nifti1Image(data, grid(1.0))).data
+    assert _encode_volume(data[::2, ::2, ::2])[0] in html
+
+
+def test_resampling_follows_the_affine_not_the_array():
+    """The overlay starts one base voxel further, and is stored right to left."""
+    data = numbered((5, 7, 8))
+    base = nib.Nifti1Image(numbered(SHAPE), grid(2.0))
+    flipped = np.diag([-2.0, 2.0, 2.0, 1.0])
+    flipped[0, 3] = 10.0
+    html = pqnio(base, overlay=nib.Nifti1Image(data, flipped)).data
+    expected = np.zeros(SHAPE, dtype=np.int16)
+    expected[1:] = data[::-1]
+    assert _encode_volume(expected)[0] in html
+
+
+def test_rotated_grid_is_refused():
+    angle = np.deg2rad(10)
+    rotated = grid(4.0)
+    rotated[:2, :2] = 4.0 * np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+    base = nib.Nifti1Image(numbered(SHAPE), grid(2.0))
+    html = pqnio(base, overlay=nib.Nifti1Image(numbered((3, 4, 4)), rotated)).data
+    assert ERROR_TITLE in html
+    assert "not aligned" in html
+
+
 # --- Error card ---
 
 
@@ -239,8 +296,9 @@ def test_missing_files(tmp_path, base):
 
 
 @pytest.mark.parametrize("argument", ["overlay", "atlas"])
-@pytest.mark.parametrize("shape, zoom", [((6, 7, 9), 2.0), (SHAPE, 1.0)], ids=["shape", "voxel_size"])
+@pytest.mark.parametrize("shape, zoom", [((6, 7, 2), 2.0), (SHAPE, 0.5)], ids=["shape", "voxel_size"])
 def test_mismatch(tmp_path, base, argument, shape, zoom):
+    """Volumes that cover less than half of the base image are refused."""
     other = save_nii(tmp_path / "other.nii.gz", np.ones(shape, dtype=np.int16), zoom=zoom)
     html = pqnio(base, **{argument: other}).data
     assert ERROR_TITLE in html

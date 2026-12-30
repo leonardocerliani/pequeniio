@@ -39,7 +39,8 @@ To see the final product, you can open the `runme.html` in a browser or render t
 * **Smooth Atlas Borders**: Region outlines are drawn as smooth vector lines on top of the image.
 * **Show Menu**: Toggle the crosshair and the atlas borders.
 * **Save PNG**: Save the current view as a PNG on the computer running the browser.
-* **Safe Validation**: Automatically checks that all volumes have the same shape and voxel size and gracefully handles file errors.
+* **Different Voxel Sizes**: An overlay or atlas with another voxel size (e.g. 4 mm on a 2 mm image) is resampled to the grid of the image ([details](#different-voxel-sizes)).
+* **Safe Validation**: Shows an error card for missing files and for volumes that cannot be placed on the image.
 
 ---
 
@@ -80,10 +81,12 @@ from pqnio import pqnio
 * [1. Basic Single Structural Volume](#1-basic-single-structural-volume)
 * [2. Base Image with Overlay](#2-base-image-with-overlay)
   * [Min/max controls](#minmax-controls)
+  * [Different voxel sizes](#different-voxel-sizes)
 * [3. Full Visualization (Base + Overlay + Atlas)](#3-full-visualization-base--overlay--atlas)
   * [Region search](#region-search)
 * [4. High-Resolution Volumes (e.g., Allen Brain Atlas)](#4-high-resolution-volumes-eg-allen-brain-atlas)
 * [5. Use images in the workspace, loaded with nibabel](#5-use-images-in-the-workspace-loaded-with-nibabel)
+* [6. Make your own atlas](#6-make-your-own-atlas)
 
 ### 0. Scrolling through slices
 > [!TIP]
@@ -123,6 +126,27 @@ pqnio(
 Drag the two handles to set the min and max of the image and of the overlay, or click on a value, type it and press Enter. Typed values can also be outside of the range of the data.
 
 ![Min/max controls](./assets/pqnio_minmax.gif)
+
+#### Different voxel sizes
+
+The overlay and the atlas can have a different voxel size than the image:
+
+```python
+data_folder = 'data'
+
+pqnio(
+    image=f'{data_folder}/MNI152_T1_2mm_brain.nii.gz',
+    overlay=f'{data_folder}/HO_cortical_4mm.nii.gz'
+)
+```
+
+They are resampled to the grid of the image by nearest neighbour, using the affines, so:
+
+* they must be in the same space as the image, with the same orientation (no relative rotation);
+* they must cover at least half of the image, and voxels they do not cover are 0;
+* there is no interpolation: coarse volumes look blocky, and finer ones lose detail.
+
+The affines are used only when the shape or the voxel size differs from the image.
 
 ---
 
@@ -197,6 +221,50 @@ pqnio(
 ![Images from the workspace](./assets/pqnio_workspace.gif)
 
 Changes made in place to `img.get_fdata()` of an image loaded from a file are not displayed: create a new image with `nib.Nifti1Image`, as above. An atlas created in the workspace has no file next to which to look for the region names, so pass them with `labels_path`.
+
+---
+
+### 6. Make your own atlas
+
+An atlas is made of two files with the same name, in the same folder:
+
+```
+my_atlas.nii.gz    the volume
+my_atlas.labels    the region names
+```
+
+* **The volume** holds one integer per voxel: the ID of the region the voxel belongs to, and `0` outside of all regions. It must be in the same space as the `image` you display it on; the voxel size [can differ](#different-voxel-sizes).
+* **The labels file** is a text file in JSON format, which gives a name, and optionally an acronym, to each ID.
+
+For example, for a volume containing the values `0`, `1` and `2`, `my_atlas.labels` is:
+
+```json
+{
+  "1": { "name": "Left hippocampus",  "acronym": "lHip" },
+  "2": { "name": "Right hippocampus", "acronym": "rHip" }
+}
+```
+
+The IDs are written in quotes and must match the values in the volume. Then pass the volume as `atlas`; the names are found automatically:
+
+```python
+pqnio(image='my_brain.nii.gz', atlas='my_atlas.nii.gz')
+```
+
+The same labels can instead go in the JSON sidecar of the volume, `my_atlas.json`, under `attr` → `labels`:
+
+```json
+{
+  "attr": {
+    "labels": {
+      "1": { "name": "Left hippocampus",  "acronym": "lHip" },
+      "2": { "name": "Right hippocampus", "acronym": "rHip" }
+    }
+  }
+}
+```
+
+If both files have labels, those in the sidecar are used.
 
 ---
 
