@@ -1,6 +1,6 @@
 """Regenerates the animated GIFs of the README: an overview and one per example.
 
-The examples are recorded from the code in the README itself, in the same order as in EXAMPLES below.
+The examples are recorded from the code in the README itself: the code block right before the link to each GIF.
 
 Run it from the repository folder after changing the interface. It needs Google Chrome and ffmpeg:
 
@@ -27,6 +27,7 @@ BRAIN = REPO / "data/MNI152_T1_2mm_brain.nii.gz"
 REGIONS = REPO / "data/HO_cortical_2mm.nii.gz"
 FPS = 12.5  # GIF frames last a whole number of 1/100 s: here 8
 SCALE = 4 / 3  # the viewer is 600 px wide, the images 800
+RADIUS = 10 * SCALE  # rounded corners, as in the viewer (.nv-container)
 
 # Headless Chrome does not show the mouse pointer: draw one, with a ring when the button is pressed
 POINTER = """
@@ -204,7 +205,7 @@ def workspace(r):
     r.frame(12)
 
 
-EXAMPLES = [single, minmax, search, allen, workspace]  # same order as in the README
+EXAMPLES = [single, minmax, search, allen, workspace]
 
 
 def open_viewer(browser, viewer, folder):
@@ -220,30 +221,53 @@ def open_viewer(browser, viewer, folder):
     return page
 
 
+def round_corners(source, out):
+    """Writes a GIF with transparent rounded corners. `source` is the ffmpeg input arguments.
+
+    ffmpeg stores every frame in full if the input has transparency. So the corners are painted magenta,
+    which only the first frame draws, and magenta is then marked as transparent in that frame.
+    """
+    # Distance of a pixel from the rectangle that joins the centers of the four corner circles
+    distance = f"hypot(max(max({RADIUS}-X-0.5,X+0.5-W+{RADIUS}),0),max(max({RADIUS}-Y-0.5,Y+0.5-H+{RADIUS}),0))"
+    inside = f"lte({distance},{RADIUS})"
+    mask = f"format=rgb24,geq=r='if({inside},r(X,Y),255)':g='if({inside},g(X,Y),0)':b='if({inside},b(X,Y),255)'"
+    palette = "split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *source, "-vf", f"{mask},{palette}", "-loop", "0", out], check=True)
+
+    gif = bytearray(Path(out).read_bytes())
+    colors = [tuple(gif[i:i + 3]) for i in range(13, 13 + 3 * 2 ** ((gif[10] & 7) + 1), 3)]  # global palette
+    magenta = min(range(len(colors)), key=lambda i: sum((c - m) ** 2 for c, m in zip(colors[i], (255, 0, 255))))
+    control = gif.index(b"\x21\xf9\x04")  # graphic control extension of the first frame
+    gif[control + 3] |= 1  # it has a transparent color
+    gif[control + 6] = magenta
+    Path(out).write_bytes(gif)
+
+
 def make_gif(browser, actions, viewer):
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp)
         recorder = Recorder(open_viewer(browser, viewer, folder), folder)
         actions(recorder)
         out = ASSETS / f"pqnio_{actions.__name__}.gif"
-        palette = "split[a][b];[a]palettegen=stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle"
-        subprocess.run(
-            ["ffmpeg", "-v", "error", "-y", "-framerate", str(FPS), "-i", folder / "%04d.png", "-vf", palette, "-loop", "0", out],
-            check=True,
-        )
+        round_corners(["-framerate", str(FPS), "-i", folder / "%04d.png"], out)
     print(f"{out.name}: {recorder.count / FPS:.1f} s, {out.stat().st_size / 1e6:.2f} MB")
 
 
 def readme_viewers():
-    """Runs the examples of the README and returns their viewers."""
-    blocks = re.findall(r"```python\n(.*?)```", (REPO / "README.md").read_text(encoding="utf-8"), re.S)
-    for block in blocks:
+    """Runs the README examples that have a GIF and returns their viewers, by name of the GIF.
+
+    The code of an example is the last Python block before the link to its GIF, with no other block in between.
+    """
+    readme = (REPO / "README.md").read_text(encoding="utf-8")
+    examples = re.findall(r"```python\n((?:(?!```).)*)```(?:(?!```).)*?assets/pqnio_(\w+)\.gif", readme, re.S)
+    viewers = {}
+    for block, name in examples:
         tree = ast.parse(block.replace("data_folder = 'data'", f"data_folder = {str(REPO / 'data')!r}"))
-        last = tree.body[-1]
-        if isinstance(last, ast.Expr):  # the block ends with a call to pqnio()
-            scope = {"pqnio": pqnio}
-            exec(compile(ast.Module(tree.body[:-1], []), "README.md", "exec"), scope)
-            yield eval(compile(ast.Expression(last.value), "README.md", "eval"), scope)
+        scope = {"pqnio": pqnio}
+        exec(compile(ast.Module(tree.body[:-1], []), "README.md", "exec"), scope)
+        # the block ends with the call to pqnio()
+        viewers[name] = eval(compile(ast.Expression(tree.body[-1].value), "README.md", "eval"), scope)
+    return viewers
 
 
 if __name__ == "__main__":
@@ -252,7 +276,8 @@ if __name__ == "__main__":
         browser = p.chromium.launch(channel="chrome")
         if "overview" in names:
             make_gif(browser, overview, pqnio(BRAIN, overlay=REGIONS, atlas=REGIONS, colormap="rainbow"))
-        for actions, viewer in zip(EXAMPLES, readme_viewers(), strict=True):
+        viewers = readme_viewers()
+        for actions in EXAMPLES:
             if actions.__name__ in names:
-                make_gif(browser, actions, viewer)
+                make_gif(browser, actions, viewers[actions.__name__])
         browser.close()
