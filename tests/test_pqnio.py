@@ -284,6 +284,32 @@ def test_rotated_grid_is_refused():
     assert "not aligned" in html
 
 
+# --- Warnings ---
+
+
+@pytest.mark.parametrize("argument", ["overlay", "atlas"])
+def test_different_affines_on_same_grid_only_warn(capsys, argument):
+    base = nib.Nifti1Image(numbered(SHAPE), grid(2.0))
+    pqnio(base, **{argument: nib.Nifti1Image(numbered(SHAPE), grid(2.0, origin=(0.0001, 0.0, 0.0)))})
+    assert "Warning" not in capsys.readouterr().out
+
+    data = numbered(SHAPE)[::-1]
+    html = pqnio(base, **{argument: nib.Nifti1Image(data, grid(2.0, origin=(4.0, 0.0, 0.0)))}).data
+    assert "different affines" in capsys.readouterr().out
+    assert ERROR_TITLE not in html
+    assert _encode_volume(data)[0] in html   # still overlaid voxel by voxel
+
+
+def test_missing_orientation_only_warns(tmp_path, capsys):
+    img = nib.Nifti1Image(numbered(SHAPE), grid(2.0))
+    img.set_sform(None, code=0)
+    img.set_qform(None, code=0)
+    nib.save(img, tmp_path / "no_orientation.nii.gz")
+    html = pqnio(tmp_path / "no_orientation.nii.gz").data
+    assert "does not store its orientation" in capsys.readouterr().out
+    assert ERROR_TITLE not in html
+
+
 # --- Error card ---
 
 

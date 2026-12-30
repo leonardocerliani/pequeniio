@@ -146,7 +146,14 @@ They are resampled to the grid of the image by nearest neighbour, using the affi
 * they must cover at least half of the image, and voxels they do not cover are 0;
 * there is no interpolation: coarse volumes look blocky, and finer ones lose detail.
 
-The affines are used only when the shape or the voxel size differs from the image.
+The affines are used only when the shape or the voxel size differs from the image. Otherwise the volumes are overlaid voxel by voxel.
+
+The viewer still opens, but a warning is printed, if:
+
+* the shape and voxel size are the same, but the affines differ;
+* a NIfTI file does not store its orientation (`sform_code` and `qform_code` are both 0).
+
+These checks cannot tell whether the images really are in the same space, so look at the result.
 
 ---
 

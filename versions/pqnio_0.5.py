@@ -107,6 +107,11 @@ def _load_volume(source, role):
             f"For a numpy array, use nib.Nifti1Image(array, affine)."
         )
 
+    name = path.name if path else role.lower()
+    # Read before reorienting, which can set the code. Only NIfTI headers have these codes.
+    if isinstance(img.header, nib.Nifti1Header) and not (img.header["sform_code"] or img.header["qform_code"]):
+        print(f"Warning: {role} ({name}) does not store its orientation (sform and qform codes are 0): check the alignment and left/right.")
+
     img = nib.as_closest_canonical(img)
     # "unchanged": do not leave a copy of the data in the memory of the user's image
     data = np.asarray(img.get_fdata(caching="unchanged", dtype=np.float32))
@@ -116,7 +121,7 @@ def _load_volume(source, role):
         data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0)
 
     zooms = np.round(img.header.get_zooms()[:3], 4)
-    return data, zooms, img.affine, path.name if path else role.lower(), path
+    return data, zooms, img.affine, name, path
 
 
 def _resample_to_base(data, affine, base_shape, base_affine):
@@ -146,6 +151,15 @@ def _resample_to_base(data, affine, base_shape, base_affine):
     resampled = np.zeros(base_shape, dtype=data.dtype)
     resampled[np.ix_(*inside)] = data[np.ix_(*source_index)]
     return resampled
+
+
+def _warn_if_affines_differ(affine, base_affine, role, name):
+    """Warns about a volume overlaid voxel by voxel on a base image with a different affine."""
+    if not np.allclose(affine, base_affine, rtol=0, atol=1e-3):
+        print(
+            f"Warning: {role} ({name}) and image have the same shape and voxel size, but different affines. "
+            f"They are overlaid voxel by voxel: check that they are aligned."
+        )
 
 
 def _range_row(row_id):
@@ -180,6 +194,8 @@ def pqnio(
         `overlay` and `atlas` can have a different voxel size or field of view than `image`: they are then
         resampled to the grid of `image` by nearest neighbour, using the affines. Their voxel axes must be
         aligned with those of `image` (no relative rotation), and they must cover at least half of it.
+        With the same shape and voxel size they are overlaid voxel by voxel, and a warning is printed if the
+        affines differ. A warning is also printed for a NIfTI volume that does not store its orientation.
 
         * **image** (`str | Path | nibabel image`): Base NIfTI volume (e.g., `.nii.gz`).
         * **overlay** (`str | Path | nibabel image | None`, default `None`): Secondary volume overlaid on `image`.
@@ -241,6 +257,8 @@ def pqnio(
                         f"<b>Overlay ({overlay_filename}):</b><br>"
                         f"• Shape: {ov_shape}<br>• Voxel Sizes: {ov_zooms.tolist()} mm"
                     )
+            else:
+                _warn_if_affines_differ(ov_affine, base_affine, "Overlay", overlay_filename)
 
         # 3. Validate and Load Atlas
         has_atlas = atlas is not None
@@ -264,6 +282,8 @@ def pqnio(
                         f"<b>Atlas ({atlas_filename}):</b><br>"
                         f"• Shape: {atl_shape}<br>• Voxel Sizes: {atl_zooms.tolist()} mm"
                     )
+            else:
+                _warn_if_affines_differ(atl_affine, base_affine, "Atlas", atlas_filename)
 
             # Labels: explicit labels_path > json sidecar > legacy <name>.labels file
             if labels_path is not None:
